@@ -13,26 +13,28 @@
 //!   ESC        – Quit
 
 // Engine crate (available but this example uses wgpu directly)
+use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
+use std::sync::Arc;
+use std::time::Duration;
+use wgpu::util::DeviceExt;
 use winit::{
-    event::{Event, WindowEvent as WinitWindowEvent, ElementState, DeviceEvent, MouseButton, MouseScrollDelta},
-    keyboard::{KeyCode, PhysicalKey},
+    event::{
+        DeviceEvent, ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as WinitWindowEvent,
+    },
     event_loop::{ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
     window::WindowBuilder as WinitWindowBuilder,
 };
-use std::sync::Arc;
-use wgpu::util::DeviceExt;
-use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
-use std::time::Duration;
 
 // ─── GPU Uniform ───────────────────────────────────────────────────────────
 
 #[repr(C)]
 #[derive(Debug, Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
 struct FractalUniform {
-    camera_pos: [f32; 4],       // xyz=position, w=fov
-    camera_target: [f32; 4],    // xyz=look-at, w=zoom
-    resolution: [f32; 4],       // x=width, y=height, z=time, w=power
-    params: [f32; 4],           // x=palette, y=audio, z=max_iter, w=warp
+    camera_pos: [f32; 4],    // xyz=position, w=fov
+    camera_target: [f32; 4], // xyz=look-at, w=zoom
+    resolution: [f32; 4],    // x=width, y=height, z=time, w=power
+    params: [f32; 4],        // x=palette, y=audio, z=max_iter, w=warp
 }
 
 // ─── Audio ─────────────────────────────────────────────────────────────────
@@ -49,11 +51,18 @@ impl FractalAudio {
         let (stream, handle) = OutputStream::try_default().ok()?;
         let ambient = Sink::try_new(&handle).ok()?;
         ambient.set_volume(0.0);
-        Some(Self { _stream: stream, handle, ambient, current_palette: 99 })
+        Some(Self {
+            _stream: stream,
+            handle,
+            ambient,
+            current_palette: 99,
+        })
     }
 
     fn update_drone(&mut self, palette: u32) {
-        if palette == self.current_palette { return; }
+        if palette == self.current_palette {
+            return;
+        }
         self.current_palette = palette;
         self.ambient.stop();
         self.ambient = Sink::try_new(&self.handle).unwrap();
@@ -61,11 +70,11 @@ impl FractalAudio {
 
         // Each palette gets a unique harmonic drone
         let (f1, f2) = match palette {
-            0 => (82.4, 123.5),     // Fire: E2 + B2 (power fifth)
-            1 => (130.8, 196.0),    // Ocean: C3 + G3 (perfect fifth)
-            2 => (92.5, 138.6),     // Nebula: F#2 + C#3 (tritone – eerie)
-            3 => (110.0, 164.8),    // Earth: A2 + E3 (perfect fifth)
-            _ => (98.0, 146.8),     // Mono: G2 + D3
+            0 => (82.4, 123.5),  // Fire: E2 + B2 (power fifth)
+            1 => (130.8, 196.0), // Ocean: C3 + G3 (perfect fifth)
+            2 => (92.5, 138.6),  // Nebula: F#2 + C#3 (tritone – eerie)
+            3 => (110.0, 164.8), // Earth: A2 + E3 (perfect fifth)
+            _ => (98.0, 146.8),  // Mono: G2 + D3
         };
 
         let s1 = rodio::source::SineWave::new(f1)
@@ -95,10 +104,8 @@ impl FractalAudio {
     fn play_palette_shift(&self) {
         if let Ok(s) = Sink::try_new(&self.handle) {
             s.set_volume(0.2);
-            let tone = rodio::source::SineWave::new(440.0)
-                .take_duration(Duration::from_millis(80));
-            let tone2 = rodio::source::SineWave::new(660.0)
-                .take_duration(Duration::from_millis(120));
+            let tone = rodio::source::SineWave::new(440.0).take_duration(Duration::from_millis(80));
+            let tone2 = rodio::source::SineWave::new(660.0).take_duration(Duration::from_millis(120));
             s.append(tone);
             s.append(tone2);
             s.detach();
@@ -109,8 +116,7 @@ impl FractalAudio {
         if let Ok(s) = Sink::try_new(&self.handle) {
             s.set_volume(0.15);
             let freq = 200.0 + power * 40.0;
-            let tone = rodio::source::SineWave::new(freq)
-                .take_duration(Duration::from_millis(60));
+            let tone = rodio::source::SineWave::new(freq).take_duration(Duration::from_millis(60));
             s.append(tone);
             s.detach();
         }
@@ -120,12 +126,12 @@ impl FractalAudio {
 // ─── Explorer State ────────────────────────────────────────────────────────
 
 struct FractalExplorer {
-    theta: f32,         // horizontal orbit angle
-    phi: f32,           // vertical orbit angle
-    radius: f32,        // orbit distance
-    power: f32,         // Mandelbulb power (2–12)
-    palette: u32,       // 0–4
-    max_iter: f32,      // fractal iterations (8–20)
+    theta: f32,    // horizontal orbit angle
+    phi: f32,      // vertical orbit angle
+    radius: f32,   // orbit distance
+    power: f32,    // Mandelbulb power (2–12)
+    palette: u32,  // 0–4
+    max_iter: f32, // fractal iterations (8–20)
     audio_reactive: bool,
     audio_level: f32,
     mouse_down: bool,
@@ -176,21 +182,31 @@ impl FractalExplorer {
             self.audio_level = (self.audio_level - 0.05).max(0.0);
         }
 
-        self.uniform.params = [
-            self.palette as f32,
-            self.audio_level,
-            self.max_iter,
-            0.0,
-        ];
+        self.uniform.params = [self.palette as f32, self.audio_level, self.max_iter, 0.0];
     }
 
     fn handle_keyboard(&mut self, key: KeyCode) -> Option<&'static str> {
         match key {
-            KeyCode::Digit1 => { self.palette = 0; return Some("🔥 Fire palette"); }
-            KeyCode::Digit2 => { self.palette = 1; return Some("🌊 Ocean palette"); }
-            KeyCode::Digit3 => { self.palette = 2; return Some("🌌 Nebula palette"); }
-            KeyCode::Digit4 => { self.palette = 3; return Some("🌍 Earth palette"); }
-            KeyCode::Digit5 => { self.palette = 4; return Some("⬛ Monochrome palette"); }
+            KeyCode::Digit1 => {
+                self.palette = 0;
+                return Some("🔥 Fire palette");
+            }
+            KeyCode::Digit2 => {
+                self.palette = 1;
+                return Some("🌊 Ocean palette");
+            }
+            KeyCode::Digit3 => {
+                self.palette = 2;
+                return Some("🌌 Nebula palette");
+            }
+            KeyCode::Digit4 => {
+                self.palette = 3;
+                return Some("🌍 Earth palette");
+            }
+            KeyCode::Digit5 => {
+                self.palette = 4;
+                return Some("⬛ Monochrome palette");
+            }
             KeyCode::KeyP => {
                 self.power = (self.power + 0.5).min(12.0);
                 println!("Power: {:.1}", self.power);
@@ -218,8 +234,12 @@ impl FractalExplorer {
                 println!("Iterations: {}", self.max_iter as u32);
             }
             KeyCode::KeyR => {
-                self.theta = 0.3; self.phi = 0.4; self.radius = 3.5;
-                self.power = 8.0; self.palette = 0; self.max_iter = 12.0;
+                self.theta = 0.3;
+                self.phi = 0.4;
+                self.radius = 3.5;
+                self.power = 8.0;
+                self.palette = 0;
+                self.max_iter = 12.0;
                 self.audio_reactive = false;
                 return Some("↻ View reset");
             }
@@ -263,28 +283,47 @@ async fn run() {
     let window = WinitWindowBuilder::new()
         .with_title("Mandelbulb Fractal Explorer")
         .with_inner_size(winit::dpi::LogicalSize::new(1280, 720))
-        .build(&event_loop).unwrap();
+        .build(&event_loop)
+        .unwrap();
     let window = Arc::new(window);
 
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::all(), ..Default::default() });
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::all(),
+        ..Default::default()
+    });
     let surface = instance.create_surface(window.clone()).unwrap();
-    let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
-        compatible_surface: Some(&surface), force_fallback_adapter: false,
-    }).await.unwrap();
-    let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("Fractal"), required_features: wgpu::Features::empty(),
-        required_limits: wgpu::Limits::default(),
-    }, None).await.unwrap();
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+        })
+        .await
+        .unwrap();
+    let (device, queue) = adapter
+        .request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("Fractal"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+            },
+            None,
+        )
+        .await
+        .unwrap();
 
     let size = window.inner_size();
-    let mut config = surface.get_default_config(&adapter, size.width, size.height).unwrap();
+    let mut config = surface
+        .get_default_config(&adapter, size.width, size.height)
+        .unwrap();
     config.present_mode = wgpu::PresentMode::Fifo;
     surface.configure(&device, &config);
 
     let mut explorer = FractalExplorer::new();
     let mut audio = FractalAudio::new();
-    if audio.is_some() { println!("🔊 Audio initialized"); }
+    if audio.is_some() {
+        println!("🔊 Audio initialized");
+    }
 
     // Shader
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -312,21 +351,33 @@ async fn run() {
         }],
     });
     let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None, layout: &bgl,
-        entries: &[wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() }],
+        label: None,
+        layout: &bgl,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buf.as_entire_binding(),
+        }],
     });
     explorer.buffer = Some(buf);
     explorer.bind_group = Some(bg);
 
     // Pipeline (no depth needed for fullscreen ray march)
     let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: None, bind_group_layouts: &[&bgl], push_constant_ranges: &[],
+        label: None,
+        bind_group_layouts: &[&bgl],
+        push_constant_ranges: &[],
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: None, layout: Some(&pl),
-        vertex: wgpu::VertexState { module: &shader, entry_point: "vs_main", buffers: &[] },
+        label: None,
+        layout: Some(&pl),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: "vs_main",
+            buffers: &[],
+        },
         fragment: Some(wgpu::FragmentState {
-            module: &shader, entry_point: "fs_main",
+            module: &shader,
+            entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
                 format: config.format,
                 blend: Some(wgpu::BlendState::REPLACE),
@@ -338,7 +389,11 @@ async fn run() {
             ..Default::default()
         },
         depth_stencil: None,
-        multisample: wgpu::MultisampleState { count: 1, mask: !0, alpha_to_coverage_enabled: false },
+        multisample: wgpu::MultisampleState {
+            count: 1,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
         multiview: None,
     });
 
@@ -352,27 +407,41 @@ async fn run() {
                 WinitWindowEvent::CloseRequested => target.exit(),
                 WinitWindowEvent::Resized(s) => {
                     if s.width > 0 && s.height > 0 {
-                        config.width = s.width; config.height = s.height;
+                        config.width = s.width;
+                        config.height = s.height;
                         surface.configure(&device, &config);
                     }
                 }
                 WinitWindowEvent::KeyboardInput { event, .. } => {
-                    if event.state != ElementState::Pressed { return; }
+                    if event.state != ElementState::Pressed {
+                        return;
+                    }
                     if let PhysicalKey::Code(kc) = event.physical_key {
-                        if kc == KeyCode::Escape { target.exit(); return; }
+                        if kc == KeyCode::Escape {
+                            target.exit();
+                            return;
+                        }
                         if let Some(msg) = explorer.handle_keyboard(kc) {
                             if msg.starts_with("power") {
-                                if let Some(ref a) = audio { a.play_power_change(explorer.power); }
+                                if let Some(ref a) = audio {
+                                    a.play_power_change(explorer.power);
+                                }
                             } else {
                                 println!("{}", msg);
                                 if msg.contains("palette") {
-                                    if let Some(ref a) = audio { a.play_palette_shift(); }
+                                    if let Some(ref a) = audio {
+                                        a.play_palette_shift();
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                WinitWindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
+                WinitWindowEvent::MouseInput {
+                    state,
+                    button: MouseButton::Left,
+                    ..
+                } => {
                     explorer.mouse_down = *state == ElementState::Pressed;
                 }
                 WinitWindowEvent::MouseWheel { delta, .. } => {
@@ -398,13 +467,17 @@ async fn run() {
                     }
 
                     let output = surface.get_current_texture().unwrap();
-                    let cv = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
-                    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+                    let cv = output
+                        .texture
+                        .create_view(&wgpu::TextureViewDescriptor::default());
+                    let mut enc =
+                        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
                     {
                         let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: None,
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &cv, resolve_target: None,
+                                view: &cv,
+                                resolve_target: None,
                                 ops: wgpu::Operations {
                                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                                     store: wgpu::StoreOp::Store,
@@ -415,7 +488,9 @@ async fn run() {
                             timestamp_writes: None,
                         });
                         rp.set_pipeline(&pipeline);
-                        if let Some(ref bg) = explorer.bind_group { rp.set_bind_group(0, bg, &[]); }
+                        if let Some(ref bg) = explorer.bind_group {
+                            rp.set_bind_group(0, bg, &[]);
+                        }
                         rp.draw(0..6, 0..1); // fullscreen quad
                     }
                     queue.submit(std::iter::once(enc.finish()));
@@ -424,25 +499,36 @@ async fn run() {
                     if frame_count % 60 == 0 {
                         let fps = frame_count as f32 / elapsed;
                         let pal_name = match explorer.palette {
-                            0 => "🔥Fire", 1 => "🌊Ocean", 2 => "🌌Nebula",
-                            3 => "🌍Earth", _ => "⬛Mono",
+                            0 => "🔥Fire",
+                            1 => "🌊Ocean",
+                            2 => "🌌Nebula",
+                            3 => "🌍Earth",
+                            _ => "⬛Mono",
                         };
                         let ar = if explorer.audio_reactive { "🎵" } else { "" };
-                        println!("{} | P={:.1} | Z={:.1} | I={} {} | {:.0}fps",
-                            pal_name, explorer.power, explorer.radius,
-                            explorer.max_iter as u32, ar, fps);
+                        println!(
+                            "{} | P={:.1} | Z={:.1} | I={} {} | {:.0}fps",
+                            pal_name, explorer.power, explorer.radius, explorer.max_iter as u32, ar, fps
+                        );
                     }
                     window.request_redraw();
                 }
                 _ => {}
             },
-            Event::DeviceEvent { event: DeviceEvent::MouseMotion { delta }, .. } => {
+            Event::DeviceEvent {
+                event: DeviceEvent::MouseMotion { delta },
+                ..
+            } => {
                 explorer.handle_mouse_motion(delta.0, delta.1);
             }
-            Event::AboutToWait => { window.request_redraw(); }
+            Event::AboutToWait => {
+                window.request_redraw();
+            }
             _ => {}
         }
     });
 }
 
-fn main() { pollster::block_on(run()); }
+fn main() {
+    pollster::block_on(run());
+}

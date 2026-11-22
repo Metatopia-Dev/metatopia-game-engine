@@ -50,6 +50,7 @@ impl DecalSystem {
     }
 
     /// Spawn a surface-aligned decal at an impact point
+    #[allow(clippy::too_many_arguments)]
     pub fn spawn_decal(
         &mut self,
         pos: [f32; 3],
@@ -97,14 +98,20 @@ impl DecalSystem {
         for d in &self.decals {
             let t = (d.lifetime / d.max_life).clamp(0.0, 1.0);
             let alpha = (d.color[3] * (1.0 - t * t)).max(0.0);
-            if alpha <= 0.001 { continue; }
+            if alpha <= 0.001 {
+                continue;
+            }
 
             let n = d.normal;
-            let len = (n[0]*n[0] + n[1]*n[1] + n[2]*n[2]).sqrt().max(0.001);
-            let norm = [n[0]/len, n[1]/len, n[2]/len];
+            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(0.001);
+            let norm = [n[0] / len, n[1] / len, n[2] / len];
 
             // Build orthogonal tangent & bitangent
-            let up = if norm[1].abs() < 0.99 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
+            let up = if norm[1].abs() < 0.99 {
+                [0.0, 1.0, 0.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
 
             // tangent = up x norm
             let mut tangent = [
@@ -112,8 +119,14 @@ impl DecalSystem {
                 up[2] * norm[0] - up[0] * norm[2],
                 up[0] * norm[1] - up[1] * norm[0],
             ];
-            let t_len = (tangent[0]*tangent[0] + tangent[1]*tangent[1] + tangent[2]*tangent[2]).sqrt().max(0.001);
-            tangent = [tangent[0]/t_len * d.size * 0.5, tangent[1]/t_len * d.size * 0.5, tangent[2]/t_len * d.size * 0.5];
+            let t_len = (tangent[0] * tangent[0] + tangent[1] * tangent[1] + tangent[2] * tangent[2])
+                .sqrt()
+                .max(0.001);
+            tangent = [
+                tangent[0] / t_len * d.size * 0.5,
+                tangent[1] / t_len * d.size * 0.5,
+                tangent[2] / t_len * d.size * 0.5,
+            ];
 
             // bitangent = norm x tangent
             let bitangent = [
@@ -130,10 +143,26 @@ impl DecalSystem {
                 d.pos[2] + norm[2] * offset_dist,
             ];
 
-            let p0 = [center[0] - tangent[0] - bitangent[0], center[1] - tangent[1] - bitangent[1], center[2] - tangent[2] - bitangent[2]];
-            let p1 = [center[0] + tangent[0] - bitangent[0], center[1] + tangent[1] - bitangent[1], center[2] + tangent[2] - bitangent[2]];
-            let p2 = [center[0] + tangent[0] + bitangent[0], center[1] + tangent[1] + bitangent[1], center[2] + tangent[2] + bitangent[2]];
-            let p3 = [center[0] - tangent[0] + bitangent[0], center[1] - tangent[1] + bitangent[1], center[2] - tangent[2] + bitangent[2]];
+            let p0 = [
+                center[0] - tangent[0] - bitangent[0],
+                center[1] - tangent[1] - bitangent[1],
+                center[2] - tangent[2] - bitangent[2],
+            ];
+            let p1 = [
+                center[0] + tangent[0] - bitangent[0],
+                center[1] + tangent[1] - bitangent[1],
+                center[2] + tangent[2] - bitangent[2],
+            ];
+            let p2 = [
+                center[0] + tangent[0] + bitangent[0],
+                center[1] + tangent[1] + bitangent[1],
+                center[2] + tangent[2] + bitangent[2],
+            ];
+            let p3 = [
+                center[0] - tangent[0] + bitangent[0],
+                center[1] - tangent[1] + bitangent[1],
+                center[2] - tangent[2] + bitangent[2],
+            ];
 
             let rgb = [d.color[0], d.color[1], d.color[2]];
             let pbr = [0.0, 0.5, d.emissive * alpha, 0.0];
@@ -179,9 +208,33 @@ mod tests {
     #[test]
     fn test_decal_recycling() {
         let mut ds = DecalSystem::new(2);
-        ds.spawn_decal([0.0, 0.0, 0.0], [0.0, 1.0, 0.0], 0.2, [1.0, 0.0, 0.0, 1.0], 0.0, 2.0, DecalType::BulletHole);
-        ds.spawn_decal([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 0.2, [1.0, 0.0, 0.0, 1.0], 0.0, 2.0, DecalType::BulletHole);
-        ds.spawn_decal([2.0, 0.0, 0.0], [0.0, 1.0, 0.0], 0.2, [1.0, 0.0, 0.0, 1.0], 0.0, 2.0, DecalType::BulletHole);
+        ds.spawn_decal(
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            0.2,
+            [1.0, 0.0, 0.0, 1.0],
+            0.0,
+            2.0,
+            DecalType::BulletHole,
+        );
+        ds.spawn_decal(
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            0.2,
+            [1.0, 0.0, 0.0, 1.0],
+            0.0,
+            2.0,
+            DecalType::BulletHole,
+        );
+        ds.spawn_decal(
+            [2.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            0.2,
+            [1.0, 0.0, 0.0, 1.0],
+            0.0,
+            2.0,
+            DecalType::BulletHole,
+        );
 
         assert_eq!(ds.decals.len(), 2);
         assert_eq!(ds.decals[0].pos[0], 1.0); // Oldest (0.0) was recycled

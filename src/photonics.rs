@@ -9,7 +9,6 @@
 //! - Photonic Tensor Core coherent Matrix-Vector Multipliers (MZI meshes / MRR weight banks)
 //! - Real-time energy-per-bit (pJ/bit), bandwidth density (Tbps/mm), TOPS, and TOPS/Watt benchmarks
 
-
 /// Speed of light in vacuum (m/s)
 pub const SPEED_OF_LIGHT: f32 = 299_792_458.0;
 
@@ -276,7 +275,8 @@ impl PhotonicsSimulator {
         if self.thermal_drift_enabled {
             // Simulate subtle die thermal fluctuation +/- 4.5 °C over time
             let delta_t = (self.sim_time * 0.8).sin() * 4.5;
-            self.config.die_temperature_c = (self.config.nominal_temperature_c + 20.0 + delta_t).clamp(25.0, 110.0);
+            self.config.die_temperature_c =
+                (self.config.nominal_temperature_c + 20.0 + delta_t).clamp(25.0, 110.0);
         }
 
         self.recalculate();
@@ -301,9 +301,8 @@ impl PhotonicsSimulator {
 
         // Thermo-optic wavelength shift: dlambda = (lambda / n_g) * (dn/dT) * DeltaT
         // For Si at 1550nm: (1550 / 3.96) * 1.86e-4 ~ 0.0728 nm/K (~ 0.08 nm/°C)
-        let thermal_wavelength_drift_nm = (cfg.center_wavelength_nm / SILICON_GROUP_INDEX)
-            * SILICON_THERMO_OPTIC_COEFF
-            * delta_t;
+        let thermal_wavelength_drift_nm =
+            (cfg.center_wavelength_nm / SILICON_GROUP_INDEX) * SILICON_THERMO_OPTIC_COEFF * delta_t;
 
         // Ring Resonator FWHM: FWHM = lambda / Q
         let ring_fwhm_nm = cfg.center_wavelength_nm / cfg.mrr_q_factor.max(100.0);
@@ -328,16 +327,19 @@ impl PhotonicsSimulator {
         // Lorentzian Resonance Transmission Drop Profile:
         // T(delta) = (FWHM/2)^2 / (delta^2 + (FWHM/2)^2)
         let half_fwhm = ring_fwhm_nm * 0.5;
-        let resonance_transmission_factor = (half_fwhm * half_fwhm) / (effective_detuning_nm * effective_detuning_nm + half_fwhm * half_fwhm);
+        let resonance_transmission_factor =
+            (half_fwhm * half_fwhm) / (effective_detuning_nm * effective_detuning_nm + half_fwhm * half_fwhm);
 
         // Effective optical bandwidth with thermal loss factor
-        let optical_effective_bandwidth_tbps = optical_raw_bandwidth_tbps * resonance_transmission_factor.clamp(0.01, 1.0);
+        let optical_effective_bandwidth_tbps =
+            optical_raw_bandwidth_tbps * resonance_transmission_factor.clamp(0.01, 1.0);
 
         // ── 3. Optical Power Budget & Insertion Loss ───────────────────────
         // Total insertion loss:
         // L_total = 2 * CouplerLoss + WaveguideLoss * Length + RingDropLoss + CrosstalkMargin(0.5dB)
         let total_waveguide_loss = cfg.waveguide_loss_db_per_cm * cfg.waveguide_length_cm;
-        let optical_insertion_loss_db = 2.0 * cfg.coupler_loss_db + total_waveguide_loss + cfg.ring_drop_loss_db + 0.5;
+        let optical_insertion_loss_db =
+            2.0 * cfg.coupler_loss_db + total_waveguide_loss + cfg.ring_drop_loss_db + 0.5;
 
         // Laser input power (dBm): P(dBm) = 10 * log10(P(mW))
         let laser_power_dbm = 10.0 * cfg.laser_power_mw.max(0.001).log10();
@@ -356,11 +358,13 @@ impl PhotonicsSimulator {
         } else {
             let q_factor = (snr_db * 0.6).max(0.1);
             0.5 * (-q_factor * 0.707).exp()
-        }.clamp(1e-15, 0.5);
+        }
+        .clamp(1e-15, 0.5);
 
         // ── 4. Energy per Bit & Power Dissipation ───────────────────────────
         // Electrical SerDes Power: BW * E_bit
-        let electrical_interconnect_power_watts = (electrical_bandwidth_tbps * 1000.0) * cfg.electronic_serdes_energy_pj_b * 1e-3;
+        let electrical_interconnect_power_watts =
+            (electrical_bandwidth_tbps * 1000.0) * cfg.electronic_serdes_energy_pj_b * 1e-3;
 
         // Optical Interconnect Power:
         // Laser electrical power = (OpticalPower per channel * Channels * Ports) / WPE
@@ -369,10 +373,12 @@ impl PhotonicsSimulator {
         let laser_electrical_power_watts = (total_laser_optical_mw / cfg.laser_wpe.max(0.05)) / 1000.0;
 
         // E/O and O/E transceiver circuit power:
-        let transceiver_circuits_watts = (optical_raw_bandwidth_tbps * 1000.0) * cfg.optical_eo_oe_energy_pj_b * 1e-3;
+        let transceiver_circuits_watts =
+            (optical_raw_bandwidth_tbps * 1000.0) * cfg.optical_eo_oe_energy_pj_b * 1e-3;
 
         // Total optical interconnect power
-        let optical_interconnect_power_watts = laser_electrical_power_watts + transceiver_circuits_watts + thermal_tuning_power_watts;
+        let optical_interconnect_power_watts =
+            laser_electrical_power_watts + transceiver_circuits_watts + thermal_tuning_power_watts;
 
         // Optical effective energy per bit:
         let optical_energy_per_bit_pj = if optical_effective_bandwidth_tbps > 0.001 {
@@ -383,13 +389,21 @@ impl PhotonicsSimulator {
 
         // Active mode assignment
         let (active_bandwidth_tbps, active_interconnect_power_watts) = match cfg.mode {
-            ArchitectureMode::ElectronicGpu => (electrical_bandwidth_tbps, electrical_interconnect_power_watts),
-            ArchitectureMode::CpoHybrid => (optical_effective_bandwidth_tbps, optical_interconnect_power_watts),
-            ArchitectureMode::PhotonicAccelerator => (optical_effective_bandwidth_tbps, optical_interconnect_power_watts),
+            ArchitectureMode::ElectronicGpu => {
+                (electrical_bandwidth_tbps, electrical_interconnect_power_watts)
+            }
+            ArchitectureMode::CpoHybrid => {
+                (optical_effective_bandwidth_tbps, optical_interconnect_power_watts)
+            }
+            ArchitectureMode::PhotonicAccelerator => {
+                (optical_effective_bandwidth_tbps, optical_interconnect_power_watts)
+            }
         };
 
         let power_savings_percent = if cfg.electronic_serdes_energy_pj_b > 0.0 {
-            ((cfg.electronic_serdes_energy_pj_b - optical_energy_per_bit_pj) / cfg.electronic_serdes_energy_pj_b) * 100.0
+            ((cfg.electronic_serdes_energy_pj_b - optical_energy_per_bit_pj)
+                / cfg.electronic_serdes_energy_pj_b)
+                * 100.0
         } else {
             0.0
         };
@@ -425,7 +439,8 @@ impl PhotonicsSimulator {
         let macs_per_cycle = 2.0 * mzi * mzi;
         let parallel_wavelengths = (cfg.wdm_channels / 2).max(1) as f32;
         let num_cores = cfg.num_photonic_cores as f32;
-        let photonic_compute_tops = (macs_per_cycle * cfg.photonic_compute_clock_ghz * parallel_wavelengths * num_cores) * 1e-3;
+        let photonic_compute_tops =
+            (macs_per_cycle * cfg.photonic_compute_clock_ghz * parallel_wavelengths * num_cores) * 1e-3;
 
         // Photonic compute power: passive optical propagation consumes ~0W runtime!
         // Only high-speed ADC/DAC converters + laser power contribute (~45W base + 4.5W per core)
@@ -434,9 +449,21 @@ impl PhotonicsSimulator {
 
         // Active mode compute assignments
         let (active_compute_tops, active_compute_power_watts, active_efficiency_tops_w) = match cfg.mode {
-            ArchitectureMode::ElectronicGpu => (electronic_compute_tops, cfg.gpu_compute_tdp_watts, electronic_efficiency_tops_w),
-            ArchitectureMode::CpoHybrid => (electronic_compute_tops * 1.35, cfg.gpu_compute_tdp_watts, electronic_efficiency_tops_w * 1.35), // Interconnect unbottlenecked speedup
-            ArchitectureMode::PhotonicAccelerator => (photonic_compute_tops, photonic_compute_power_watts, photonic_efficiency_tops_w),
+            ArchitectureMode::ElectronicGpu => (
+                electronic_compute_tops,
+                cfg.gpu_compute_tdp_watts,
+                electronic_efficiency_tops_w,
+            ),
+            ArchitectureMode::CpoHybrid => (
+                electronic_compute_tops * 1.35,
+                cfg.gpu_compute_tdp_watts,
+                electronic_efficiency_tops_w * 1.35,
+            ), // Interconnect unbottlenecked speedup
+            ArchitectureMode::PhotonicAccelerator => (
+                photonic_compute_tops,
+                photonic_compute_power_watts,
+                photonic_efficiency_tops_w,
+            ),
         };
 
         let total_system_power_watts = active_compute_power_watts + active_interconnect_power_watts;
@@ -538,7 +565,11 @@ impl PhotonicsSimulator {
     /// Toggle automatic closed-loop thermal lock
     pub fn toggle_thermal_lock(&mut self) {
         self.config.auto_thermal_lock = !self.config.auto_thermal_lock;
-        let state = if self.config.auto_thermal_lock { "ENABLED" } else { "DISABLED (MANUAL TUNING)" };
+        let state = if self.config.auto_thermal_lock {
+            "ENABLED"
+        } else {
+            "DISABLED (MANUAL TUNING)"
+        };
         self.status_message = format!("Closed-Loop Thermal Lock: {}", state);
         self.recalculate();
     }
@@ -546,14 +577,21 @@ impl PhotonicsSimulator {
     /// Adjust manual heater power when auto-lock is off
     pub fn adjust_manual_heater(&mut self, delta_mw: f32) {
         self.config.manual_tuning_power_mw = (self.config.manual_tuning_power_mw + delta_mw).clamp(0.0, 80.0);
-        self.status_message = format!("Manual Heater Power: {:.1} mW", self.config.manual_tuning_power_mw);
+        self.status_message = format!(
+            "Manual Heater Power: {:.1} mW",
+            self.config.manual_tuning_power_mw
+        );
         self.recalculate();
     }
 
     /// Step waveguide loss (dB/cm)
     pub fn adjust_waveguide_loss(&mut self, delta_db: f32) {
-        self.config.waveguide_loss_db_per_cm = (self.config.waveguide_loss_db_per_cm + delta_db).clamp(0.2, 5.0);
-        self.status_message = format!("Waveguide Loss set to {:.2} dB/cm", self.config.waveguide_loss_db_per_cm);
+        self.config.waveguide_loss_db_per_cm =
+            (self.config.waveguide_loss_db_per_cm + delta_db).clamp(0.2, 5.0);
+        self.status_message = format!(
+            "Waveguide Loss set to {:.2} dB/cm",
+            self.config.waveguide_loss_db_per_cm
+        );
         self.recalculate();
     }
 
@@ -638,11 +676,13 @@ mod tests {
 
     #[test]
     fn test_thermo_optic_detuning_without_lock() {
-        let mut config = PhotonicsConfig::default();
-        config.auto_thermal_lock = false;
-        config.manual_tuning_power_mw = 0.0;
-        config.nominal_temperature_c = 40.0;
-        config.die_temperature_c = 75.0; // 35°C delta
+        let config = PhotonicsConfig {
+            auto_thermal_lock: false,
+            manual_tuning_power_mw: 0.0,
+            nominal_temperature_c: 40.0,
+            die_temperature_c: 75.0, // 35°C delta
+            ..Default::default()
+        };
 
         let mut sim = PhotonicsSimulator::new(config);
         sim.recalculate();
@@ -661,8 +701,10 @@ mod tests {
 
     #[test]
     fn test_photonic_compute_tops_and_efficiency() {
-        let mut config = PhotonicsConfig::default();
-        config.mode = ArchitectureMode::PhotonicAccelerator;
+        let config = PhotonicsConfig {
+            mode: ArchitectureMode::PhotonicAccelerator,
+            ..Default::default()
+        };
         let mut sim = PhotonicsSimulator::new(config);
         sim.recalculate();
 

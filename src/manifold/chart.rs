@@ -1,7 +1,7 @@
 //! Local coordinate charts for manifold patches
 
-use cgmath::{Point3, Vector3, Matrix4, InnerSpace, EuclideanSpace, SquareMatrix};
-use super::{GeodesicPath, Metric, GeometryType};
+use super::{GeodesicPath, GeometryType, Metric};
+use cgmath::{EuclideanSpace, InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
 
 /// Unique identifier for a chart
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,11 +15,11 @@ impl LocalCoordinate {
     pub fn new(x: f32, y: f32, z: f32) -> Self {
         Self(Point3::new(x, y, z))
     }
-    
+
     pub fn from_point(point: Point3<f32>) -> Self {
         Self(point)
     }
-    
+
     pub fn to_point(&self) -> Point3<f32> {
         self.0
     }
@@ -45,11 +45,11 @@ pub struct ChartBounds {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WrapMode {
-    None,           // No wrapping
-    Periodic,       // Periodic 3-Torus wrapping (T³ = R³ / Z³)
-    KleinBottle,    // Non-orientable Klein Bottle wrapping (crossing Z flips X -> -X and chirality)
-    Spherical,      // Wrap on a 3-sphere S³
-    Hyperbolic,     // 3D Poincaré ball boundary (||x|| < 1)
+    None,        // No wrapping
+    Periodic,    // Periodic 3-Torus wrapping (T³ = R³ / Z³)
+    KleinBottle, // Non-orientable Klein Bottle wrapping (crossing Z flips X -> -X and chirality)
+    Spherical,   // Wrap on a 3-sphere S³
+    Hyperbolic,  // 3D Poincaré ball boundary (||x|| < 1)
 }
 
 impl Chart {
@@ -88,7 +88,7 @@ impl Chart {
                 wrap_mode: WrapMode::None,
             },
         };
-        
+
         Self {
             id,
             geometry,
@@ -97,17 +97,17 @@ impl Chart {
             transform: Matrix4::from_scale(1.0),
         }
     }
-    
+
     /// Get chart ID
     pub fn id(&self) -> ChartId {
         self.id
     }
-    
+
     /// Get geometry type
     pub fn geometry(&self) -> GeometryType {
         self.geometry
     }
-    
+
     /// Get metric
     pub fn metric(&self) -> &Metric {
         &self.metric
@@ -147,11 +147,11 @@ impl Chart {
         let denom = 1.0 + (1.0 - cr2).max(0.0).sqrt();
         Point3::new(clamped_k.x / denom, clamped_k.y / denom, clamped_k.z / denom)
     }
-    
+
     /// Convert local coordinates to world coordinates
     pub fn to_world(&self, local: LocalCoordinate) -> Point3<f32> {
         let point = local.to_point();
-        
+
         match self.geometry {
             GeometryType::Euclidean | GeometryType::Custom => {
                 Point3::from_homogeneous(self.transform * point.to_homogeneous())
@@ -182,12 +182,12 @@ impl Chart {
             }
         }
     }
-    
+
     /// Convert world coordinates to local coordinates
     pub fn to_local(&self, world: Point3<f32>) -> LocalCoordinate {
         let inverse = self.transform.invert().unwrap_or(Matrix4::from_scale(1.0));
         let local = Point3::from_homogeneous(inverse * world.to_homogeneous());
-        
+
         let adjusted = match self.geometry {
             GeometryType::Spherical => {
                 let radius = (world.x * world.x + world.y * world.y + world.z * world.z).sqrt();
@@ -207,24 +207,27 @@ impl Chart {
                     local
                 }
             }
-            GeometryType::Torus | GeometryType::KleinBottle => {
-                self.wrap_coordinates(LocalCoordinate::from_point(local)).to_point()
-            }
+            GeometryType::Torus | GeometryType::KleinBottle => self
+                .wrap_coordinates(LocalCoordinate::from_point(local))
+                .to_point(),
             _ => local,
         };
-        
+
         LocalCoordinate::from_point(adjusted)
     }
-    
+
     /// Check if a point is within chart bounds
     pub fn contains(&self, local: LocalCoordinate) -> bool {
         let point = local.to_point();
-        
+
         match self.bounds.wrap_mode {
             WrapMode::None => {
-                point.x >= self.bounds.min.x && point.x <= self.bounds.max.x &&
-                point.y >= self.bounds.min.y && point.y <= self.bounds.max.y &&
-                point.z >= self.bounds.min.z && point.z <= self.bounds.max.z
+                point.x >= self.bounds.min.x
+                    && point.x <= self.bounds.max.x
+                    && point.y >= self.bounds.min.y
+                    && point.y <= self.bounds.max.y
+                    && point.z >= self.bounds.min.z
+                    && point.z <= self.bounds.max.z
             }
             WrapMode::Spherical => {
                 let r = (point.x * point.x + point.y * point.y + point.z * point.z).sqrt();
@@ -238,7 +241,7 @@ impl Chart {
             WrapMode::Periodic | WrapMode::KleinBottle => true, // Quotient manifolds wrap seamlessly
         }
     }
-    
+
     /// Apply boundary wrapping to coordinates
     pub fn wrap_coordinates(&self, local: LocalCoordinate) -> LocalCoordinate {
         let (wrapped, _, _) = self.wrap_coordinates_with_parity(local, Vector3::new(0.0, 0.0, 1.0));
@@ -304,17 +307,17 @@ impl Chart {
             _ => (local, tangent, 1),
         }
     }
-    
+
     /// Parallel transport a vector along a geodesic path
     pub fn parallel_transport(&self, vector: Vector3<f32>, path: &GeodesicPath) -> Vector3<f32> {
         self.metric.parallel_transport(vector, path)
     }
-    
+
     /// Compute transport matrix for orientation preservation
     pub fn compute_transport_matrix(&self, path: &GeodesicPath) -> Matrix4<f32> {
         self.metric.compute_transport_matrix(path)
     }
-    
+
     /// Get distance between two points using the metric
     pub fn distance(&self, a: LocalCoordinate, b: LocalCoordinate) -> f32 {
         self.metric.distance(a.to_point(), b.to_point())

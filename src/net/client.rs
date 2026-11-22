@@ -3,11 +3,11 @@
 //! Connects to server, sends sampled player inputs, tracks ping/RTT,
 //! buffers incoming world snapshots, and executes client-side prediction.
 
-use std::net::SocketAddr;
-use std::io;
-use super::protocol::{ClientMessage, ServerMessage, ChannelType, PROTOCOL_VERSION};
+use super::protocol::{ChannelType, ClientMessage, PROTOCOL_VERSION, ServerMessage};
+use super::replication::{ClientPrediction, Snapshot, SnapshotBuffer};
 use super::transport::UdpTransport;
-use super::replication::{Snapshot, SnapshotBuffer, ClientPrediction};
+use std::io;
+use std::net::SocketAddr;
 
 /// State of client connection to server
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,8 @@ impl NetClient {
 
     /// Initiate connection to a game server
     pub fn connect(&mut self, server_addr: &str, player_name: &str) -> io::Result<()> {
-        let addr: SocketAddr = server_addr.parse()
+        let addr: SocketAddr = server_addr
+            .parse()
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
 
         self.server_addr = Some(addr);
@@ -62,7 +63,8 @@ impl NetClient {
             protocol_version: PROTOCOL_VERSION,
         };
 
-        self.transport.send(addr, ChannelType::Reliable, &connect_msg.encode())?;
+        self.transport
+            .send(addr, ChannelType::Reliable, &connect_msg.encode())?;
         Ok(())
     }
 
@@ -78,14 +80,20 @@ impl NetClient {
                 pos,
                 chart,
             };
-            let _ = self.transport.send(server, ChannelType::Unreliable, &msg.encode());
+            let _ = self
+                .transport
+                .send(server, ChannelType::Unreliable, &msg.encode());
         }
     }
 
     /// Send player action (e.g. fire weapon, interact) to the server
     pub fn send_action(&mut self, action_id: u8, target_id: u32, data: [f32; 3]) {
         if let Some(server) = self.server_addr {
-            let msg = ClientMessage::Action { action_id, target_id, data };
+            let msg = ClientMessage::Action {
+                action_id,
+                target_id,
+                data,
+            };
             let _ = self.transport.send(server, ChannelType::Reliable, &msg.encode());
         }
     }
@@ -98,8 +106,12 @@ impl NetClient {
         if self.state == ConnectionState::Connected && now_ms.saturating_sub(self.last_ping_sent_ms) >= 1000 {
             self.last_ping_sent_ms = now_ms;
             if let Some(server) = self.server_addr {
-                let ping = ClientMessage::Ping { client_time_ms: now_ms };
-                let _ = self.transport.send(server, ChannelType::Unreliable, &ping.encode());
+                let ping = ClientMessage::Ping {
+                    client_time_ms: now_ms,
+                };
+                let _ = self
+                    .transport
+                    .send(server, ChannelType::Unreliable, &ping.encode());
             }
         }
 
@@ -110,13 +122,20 @@ impl NetClient {
 
             if let Ok(msg) = ServerMessage::decode(&packet.payload) {
                 match &msg {
-                    ServerMessage::Welcome { assigned_id, tick_rate } => {
+                    ServerMessage::Welcome {
+                        assigned_id,
+                        tick_rate,
+                    } => {
                         self.assigned_id = Some(*assigned_id);
                         self.tick_rate = *tick_rate;
                         self.state = ConnectionState::Connected;
                         messages.push(msg);
                     }
-                    ServerMessage::WorldSnapshot { tick, timestamp_ms, entities } => {
+                    ServerMessage::WorldSnapshot {
+                        tick,
+                        timestamp_ms,
+                        entities,
+                    } => {
                         let entity_map = entities.iter().map(|e| (e.id, e.clone())).collect();
                         self.snapshot_buffer.push(Snapshot {
                             tick: *tick,

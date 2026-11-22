@@ -3,8 +3,8 @@
 //! Provides snapshot buffering, Hermite/Linear entity interpolation between server ticks,
 //! and client-side input prediction with server authoritative reconciliation.
 
-use std::collections::{HashMap, VecDeque};
 use super::protocol::EntityState;
+use std::collections::{HashMap, VecDeque};
 
 /// Timestamped server world snapshot
 #[derive(Debug, Clone)]
@@ -47,7 +47,9 @@ impl SnapshotBuffer {
 
     /// Interpolate all entities at a given render timestamp (typically `current_time - delay`)
     pub fn sample(&self, render_time_ms: u64) -> Option<HashMap<u32, EntityState>> {
-        if self.snapshots.is_empty() { return None; }
+        if self.snapshots.is_empty() {
+            return None;
+        }
         if self.snapshots.len() == 1 {
             return Some(self.snapshots.front().unwrap().entities.clone());
         }
@@ -123,16 +125,19 @@ impl SnapshotBuffer {
                     let pitch = e0.pitch + (e1.pitch - e0.pitch) * t;
                     let health = e0.health + (e1.health - e0.health) * t;
 
-                    interpolated.insert(*id, EntityState {
-                        id: *id,
-                        owner_id: e1.owner_id,
-                        pos,
-                        vel,
-                        yaw,
-                        pitch,
-                        chart: active_chart,
-                        health,
-                    });
+                    interpolated.insert(
+                        *id,
+                        EntityState {
+                            id: *id,
+                            owner_id: e1.owner_id,
+                            pos,
+                            vel,
+                            yaw,
+                            pitch,
+                            chart: active_chart,
+                            health,
+                        },
+                    );
                 } else {
                     interpolated.insert(*id, e0.clone());
                 }
@@ -210,30 +215,44 @@ mod tests {
         let mut buffer = SnapshotBuffer::new(50, 10);
 
         let mut e0_map = HashMap::new();
-        e0_map.insert(1, EntityState {
-            id: 1,
-            owner_id: 0,
-            pos: [0.0, 0.0, 0.0],
-            vel: [0.0, 0.0, 0.0],
-            yaw: 0.0,
-            pitch: 0.0,
-            chart: 0,
-            health: 100.0,
+        e0_map.insert(
+            1,
+            EntityState {
+                id: 1,
+                owner_id: 0,
+                pos: [0.0, 0.0, 0.0],
+                vel: [0.0, 0.0, 0.0],
+                yaw: 0.0,
+                pitch: 0.0,
+                chart: 0,
+                health: 100.0,
+            },
+        );
+        buffer.push(Snapshot {
+            tick: 1,
+            timestamp_ms: 1000,
+            entities: e0_map,
         });
-        buffer.push(Snapshot { tick: 1, timestamp_ms: 1000, entities: e0_map });
 
         let mut e1_map = HashMap::new();
-        e1_map.insert(1, EntityState {
-            id: 1,
-            owner_id: 0,
-            pos: [10.0, 20.0, 30.0],
-            vel: [1.0, 2.0, 3.0],
-            yaw: 1.0,
-            pitch: 0.5,
-            chart: 0,
-            health: 50.0,
+        e1_map.insert(
+            1,
+            EntityState {
+                id: 1,
+                owner_id: 0,
+                pos: [10.0, 20.0, 30.0],
+                vel: [1.0, 2.0, 3.0],
+                yaw: 1.0,
+                pitch: 0.5,
+                chart: 0,
+                health: 50.0,
+            },
+        );
+        buffer.push(Snapshot {
+            tick: 2,
+            timestamp_ms: 2000,
+            entities: e1_map,
         });
-        buffer.push(Snapshot { tick: 2, timestamp_ms: 2000, entities: e1_map });
 
         // Interpolate halfway at t = 1500
         let sampled = buffer.sample(1500).unwrap();
@@ -251,43 +270,65 @@ mod tests {
 
         // Tick 1 (1000ms): Entity approaches portal at z = -4.7 in Chart 0 moving at vz = -4.0 m/s
         let mut e0_map = HashMap::new();
-        e0_map.insert(7, EntityState {
-            id: 7,
-            owner_id: 1,
-            pos: [0.0, 1.6, -4.7],
-            vel: [0.0, 0.0, -4.0],
-            yaw: 0.0,
-            pitch: 0.0,
-            chart: 0,
-            health: 100.0,
+        e0_map.insert(
+            7,
+            EntityState {
+                id: 7,
+                owner_id: 1,
+                pos: [0.0, 1.6, -4.7],
+                vel: [0.0, 0.0, -4.0],
+                yaw: 0.0,
+                pitch: 0.0,
+                chart: 0,
+                health: 100.0,
+            },
+        );
+        buffer.push(Snapshot {
+            tick: 1,
+            timestamp_ms: 1000,
+            entities: e0_map,
         });
-        buffer.push(Snapshot { tick: 1, timestamp_ms: 1000, entities: e0_map });
 
         // Tick 2 (1100ms): Entity exited portal at z = +4.4 in Chart 1 moving at vz = -4.0 m/s
         let mut e1_map = HashMap::new();
-        e1_map.insert(7, EntityState {
-            id: 7,
-            owner_id: 1,
-            pos: [0.0, 1.6, 4.4],
-            vel: [0.0, 0.0, -4.0],
-            yaw: 0.0,
-            pitch: 0.0,
-            chart: 1,
-            health: 100.0,
+        e1_map.insert(
+            7,
+            EntityState {
+                id: 7,
+                owner_id: 1,
+                pos: [0.0, 1.6, 4.4],
+                vel: [0.0, 0.0, -4.0],
+                yaw: 0.0,
+                pitch: 0.0,
+                chart: 1,
+                health: 100.0,
+            },
+        );
+        buffer.push(Snapshot {
+            tick: 2,
+            timestamp_ms: 1100,
+            entities: e1_map,
         });
-        buffer.push(Snapshot { tick: 2, timestamp_ms: 1100, entities: e1_map });
 
         // Sample before midpoint (1025ms -> t = 0.25): must stay in Chart 0 near z = -4.8, NOT rubber-band to z = -2.4!
         let s_pre = buffer.sample(1025).unwrap();
         let e_pre = s_pre.get(&7).unwrap();
         assert_eq!(e_pre.chart, 0);
-        assert!(e_pre.pos[2] < -4.7, "Expected z < -4.7 in Chart 0, got {}", e_pre.pos[2]);
+        assert!(
+            e_pre.pos[2] < -4.7,
+            "Expected z < -4.7 in Chart 0, got {}",
+            e_pre.pos[2]
+        );
 
         // Sample after midpoint (1075ms -> t = 0.75): must be in Chart 1 near z = +4.5
         let s_post = buffer.sample(1075).unwrap();
         let e_post = s_post.get(&7).unwrap();
         assert_eq!(e_post.chart, 1);
-        assert!(e_post.pos[2] > 4.4, "Expected z > 4.4 in Chart 1, got {}", e_post.pos[2]);
+        assert!(
+            e_post.pos[2] > 4.4,
+            "Expected z > 4.4 in Chart 1, got {}",
+            e_post.pos[2]
+        );
     }
 
     #[test]

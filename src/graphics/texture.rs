@@ -1,7 +1,7 @@
 //! Texture management for the renderer
 
-use wgpu::{Device, Queue, Texture as WgpuTexture, TextureView, Sampler};
 use image::RgbaImage;
+use wgpu::{Device, Queue, Sampler, Texture as WgpuTexture, TextureView};
 
 /// Texture wrapper
 pub struct Texture {
@@ -22,7 +22,7 @@ impl Texture {
         let img = image::load_from_memory(bytes)?;
         Self::from_image(device, queue, &img.to_rgba8(), Some(label))
     }
-    
+
     /// Create texture from RGBA image
     pub fn from_image(
         device: &Device,
@@ -31,13 +31,13 @@ impl Texture {
         label: Option<&str>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let dimensions = rgba.dimensions();
-        
+
         let size = wgpu::Extent3d {
             width: dimensions.0,
             height: dimensions.1,
             depth_or_array_layers: 1,
         };
-        
+
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label,
             size,
@@ -48,7 +48,7 @@ impl Texture {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        
+
         queue.write_texture(
             wgpu::ImageCopyTexture {
                 texture: &texture,
@@ -64,7 +64,7 @@ impl Texture {
             },
             size,
         );
-        
+
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -75,7 +75,7 @@ impl Texture {
             mipmap_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
         });
-        
+
         Ok(Self {
             texture,
             view,
@@ -83,19 +83,15 @@ impl Texture {
             size: dimensions,
         })
     }
-    
+
     /// Create a depth texture
-    pub fn create_depth_texture(
-        device: &Device,
-        config: &wgpu::SurfaceConfiguration,
-        label: &str,
-    ) -> Self {
+    pub fn create_depth_texture(device: &Device, config: &wgpu::SurfaceConfiguration, label: &str) -> Self {
         let size = wgpu::Extent3d {
             width: config.width,
             height: config.height,
             depth_or_array_layers: 1,
         };
-        
+
         let desc = wgpu::TextureDescriptor {
             label: Some(label),
             size,
@@ -106,7 +102,7 @@ impl Texture {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         };
-        
+
         let texture = device.create_texture(&desc);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -121,7 +117,7 @@ impl Texture {
             lod_max_clamp: 100.0,
             ..Default::default()
         });
-        
+
         Self {
             texture,
             view,
@@ -129,7 +125,7 @@ impl Texture {
             size: (config.width, config.height),
         }
     }
-    
+
     /// Create a solid color texture
     pub fn from_color(
         device: &Device,

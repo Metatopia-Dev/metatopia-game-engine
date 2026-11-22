@@ -1,7 +1,7 @@
 //! Geodesic computation for paths in curved spaces
 
-use cgmath::{Point3, Vector3, InnerSpace, EuclideanSpace};
-use super::{Metric, GeometryType};
+use super::{GeometryType, Metric};
+use cgmath::{EuclideanSpace, InnerSpace, Point3, Vector3};
 
 /// A geodesic path through curved space
 #[derive(Debug, Clone)]
@@ -22,7 +22,7 @@ impl GeodesicPath {
             geometry,
         }
     }
-    
+
     /// Add a point to the path
     pub fn add_point(&mut self, point: Point3<f32>, tangent: Vector3<f32>) {
         if let Some(last_point) = self.points.last() {
@@ -31,7 +31,7 @@ impl GeodesicPath {
         self.points.push(point);
         self.tangents.push(tangent.normalize());
     }
-    
+
     /// Get interpolated position along the affinely parameterized geodesic path (`t` in `[0.0, 1.0]`)
     pub fn interpolate(&self, t: f32) -> Option<Point3<f32>> {
         let n = self.points.len();
@@ -55,18 +55,12 @@ impl GeodesicPath {
         }
 
         match self.geometry {
-            GeometryType::Hyperbolic => {
-                Some(Metric::gyrometric_geodesic_point_3d(p0, p1, local_t, -1.0))
-            }
+            GeometryType::Hyperbolic => Some(Metric::gyrometric_geodesic_point_3d(p0, p1, local_t, -1.0)),
             GeometryType::Torus | GeometryType::KleinBottle => {
                 let d = p1 - p0;
                 // Guard against periodic boundary wrap jumps between adjacent samples
                 if d.magnitude2() > 25.0 {
-                    if local_t < 0.5 {
-                        Some(p0)
-                    } else {
-                        Some(p1)
-                    }
+                    if local_t < 0.5 { Some(p0) } else { Some(p1) }
                 } else {
                     Some(p0 + d * local_t)
                 }
@@ -74,13 +68,13 @@ impl GeodesicPath {
             _ => Some(p0 + (p1 - p0) * local_t),
         }
     }
-    
+
     /// Get tangent at parameter t
     pub fn tangent_at(&self, t: f32) -> Option<Vector3<f32>> {
         if self.tangents.is_empty() {
             return None;
         }
-        
+
         let index = ((t * (self.tangents.len() - 1) as f32) as usize).min(self.tangents.len() - 1);
         Some(self.tangents[index])
     }
@@ -91,12 +85,7 @@ pub struct Geodesic;
 
 impl Geodesic {
     /// Compute geodesic between two points
-    pub fn compute(
-        start: Point3<f32>,
-        end: Point3<f32>,
-        metric: &Metric,
-        steps: usize,
-    ) -> GeodesicPath {
+    pub fn compute(start: Point3<f32>, end: Point3<f32>, metric: &Metric, steps: usize) -> GeodesicPath {
         let steps = steps.max(1);
         match metric.geometry {
             GeometryType::Euclidean => Self::euclidean_geodesic(start, end, steps),
@@ -166,7 +155,7 @@ impl Geodesic {
 
         path
     }
-    
+
     /// Straight line in Euclidean space
     fn euclidean_geodesic(start: Point3<f32>, end: Point3<f32>, steps: usize) -> GeodesicPath {
         let mut path = GeodesicPath::new(GeometryType::Euclidean);
@@ -176,20 +165,16 @@ impl Geodesic {
         } else {
             Vector3::new(0.0, 0.0, 1.0)
         };
-        
+
         for i in 0..=steps {
             let t = i as f32 / steps as f32;
-            let point = Point3::new(
-                start.x + diff.x * t,
-                start.y + diff.y * t,
-                start.z + diff.z * t,
-            );
+            let point = Point3::new(start.x + diff.x * t, start.y + diff.y * t, start.z + diff.z * t);
             path.add_point(point, direction);
         }
-        
+
         path
     }
-    
+
     /// Great circle on a sphere
     fn spherical_geodesic(
         start: Point3<f32>,
@@ -199,7 +184,7 @@ impl Geodesic {
     ) -> GeodesicPath {
         let mut path = GeodesicPath::new(GeometryType::Spherical);
         let radius = metric.parameters.radius.max(1e-4);
-        
+
         let start_vec = Vector3::new(start.x, start.y, start.z);
         let end_vec = Vector3::new(end.x, end.y, end.z);
         if start_vec.magnitude2() < 1e-10 || end_vec.magnitude2() < 1e-10 {
@@ -208,7 +193,7 @@ impl Geodesic {
 
         let start_norm = start_vec.normalize() * radius;
         let end_norm = end_vec.normalize() * radius;
-        
+
         let cos_angle = (start_norm.dot(end_norm) / (radius * radius)).clamp(-1.0, 1.0);
         let angle = cos_angle.acos();
         let raw_axis = start_norm.cross(end_norm);
@@ -217,12 +202,12 @@ impl Geodesic {
         } else {
             Vector3::new(0.0, 1.0, 0.0)
         };
-        
+
         for i in 0..=steps {
             let t = i as f32 / steps as f32;
             let a = (1.0 - t) * angle;
             let b = t * angle;
-            
+
             let point = if angle.abs() > 0.001 {
                 let sin_angle = angle.sin();
                 let p = (start_norm * a.sin() + end_norm * b.sin()) / sin_angle;
@@ -230,12 +215,13 @@ impl Geodesic {
             } else {
                 Point3::from_vec(start_norm + (end_norm - start_norm) * t)
             };
-            
+
             let tangent = if i < steps {
                 let next_t = (i + 1) as f32 / steps as f32;
                 let next = if angle.abs() > 0.001 {
                     let sin_angle = angle.sin();
-                    (start_norm * ((1.0 - next_t) * angle).sin() + end_norm * (next_t * angle).sin()) / sin_angle
+                    (start_norm * ((1.0 - next_t) * angle).sin() + end_norm * (next_t * angle).sin())
+                        / sin_angle
                 } else {
                     start_norm + (end_norm - start_norm) * next_t
                 };
@@ -253,13 +239,13 @@ impl Geodesic {
                     Vector3::new(0.0, 0.0, 1.0)
                 }
             };
-            
+
             path.add_point(point, tangent);
         }
-        
+
         path
     }
-    
+
     /// Exact 3D Geodesic in the Hyperbolic Poincaré Ball Model (H³):
     /// Uses closed-form Ungar gyrometric geodesic interpolation
     /// γ(t) = start ⊕_K (t ⊗_K ((-start) ⊕_K end)) across all 3 dimensions (x, y, z).
@@ -326,12 +312,7 @@ impl Geodesic {
     }
 
     /// Shortest periodic geodesic on a flat 3-Torus T³ = R³ / (2R * Z)³
-    fn torus_geodesic(
-        start: Point3<f32>,
-        end: Point3<f32>,
-        metric: &Metric,
-        steps: usize,
-    ) -> GeodesicPath {
+    fn torus_geodesic(start: Point3<f32>, end: Point3<f32>, metric: &Metric, steps: usize) -> GeodesicPath {
         let mut path = GeodesicPath::new(GeometryType::Torus);
         let period = (metric.parameters.radius * 2.0).max(1e-4);
         let half = period * 0.5;
@@ -408,7 +389,7 @@ impl Geodesic {
         path.arc_length = best_d2.sqrt();
         path
     }
-    
+
     /// Numerical BVP geodesic solver using 4th-Order Runge-Kutta (RK4) Christoffel shooting refinement
     fn numerical_geodesic(
         start: Point3<f32>,
@@ -463,7 +444,7 @@ impl GeodesicRay {
         };
         let dt = max_distance / (steps as f32);
         let path = Geodesic::solve_rk4_ivp(origin, dir, metric, dt, steps);
-        
+
         Self {
             origin,
             direction: dir,
@@ -471,12 +452,12 @@ impl GeodesicRay {
             max_distance,
         }
     }
-    
+
     /// Get point along ray at distance t
     pub fn point_at(&self, t: f32) -> Option<Point3<f32>> {
         self.path.interpolate(t / self.max_distance)
     }
-    
+
     /// Get tangent direction at distance t
     pub fn direction_at(&self, t: f32) -> Option<Vector3<f32>> {
         self.path.tangent_at(t / self.max_distance)

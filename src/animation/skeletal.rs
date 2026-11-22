@@ -3,7 +3,7 @@
 //! Provides bone hierarchy forward kinematics, skinning matrices for vertex shaders,
 //! and analytical Two-Bone Inverse Kinematics for procedural foot placement and arm reaching.
 
-use cgmath::{Vector3, Matrix4, SquareMatrix, InnerSpace};
+use cgmath::{InnerSpace, Matrix4, SquareMatrix, Vector3};
 
 /// An animated joint/bone in a skeletal hierarchy
 #[derive(Debug, Clone, PartialEq)]
@@ -85,7 +85,12 @@ impl Skeleton {
         }
     }
 
-    pub fn add_bone(&mut self, name: impl Into<String>, parent_id: Option<usize>, local_pos: [f32; 3]) -> usize {
+    pub fn add_bone(
+        &mut self,
+        name: impl Into<String>,
+        parent_id: Option<usize>,
+        local_pos: [f32; 3],
+    ) -> usize {
         let id = self.bones.len();
         let bone = Bone::new(id, name, parent_id, local_pos);
         self.bones.push(bone);
@@ -122,11 +127,14 @@ impl Skeleton {
 
     /// Compute final GPU skinning palette: $M_{\text{skin}} = M_{\text{global}} \cdot M_{\text{inv\_bind}}$
     pub fn compute_skinning_palette(&self) -> Vec<[[f32; 4]; 4]> {
-        self.bones.iter().map(|b| {
-            let g: Matrix4<f32> = b.global_matrix.into();
-            let inv: Matrix4<f32> = b.inverse_bind_matrix.into();
-            (g * inv).into()
-        }).collect()
+        self.bones
+            .iter()
+            .map(|b| {
+                let g: Matrix4<f32> = b.global_matrix.into();
+                let inv: Matrix4<f32> = b.inverse_bind_matrix.into();
+                (g * inv).into()
+            })
+            .collect()
     }
 }
 
@@ -155,10 +163,16 @@ impl TwoBoneIk {
         let min_len = (len_a - len_b).abs() * 1.0001;
         let clamped_dist = dist.clamp(min_len, max_len);
 
-        let dir = if dist > 1e-5 { to_target / dist } else { Vector3::new(0.0, -1.0, 0.0) };
+        let dir = if dist > 1e-5 {
+            to_target / dist
+        } else {
+            Vector3::new(0.0, -1.0, 0.0)
+        };
 
         // Law of Cosines to find angle at root
-        let cos_alpha = ((len_a * len_a + clamped_dist * clamped_dist - len_b * len_b) / (2.0 * len_a * clamped_dist)).clamp(-1.0, 1.0);
+        let cos_alpha = ((len_a * len_a + clamped_dist * clamped_dist - len_b * len_b)
+            / (2.0 * len_a * clamped_dist))
+            .clamp(-1.0, 1.0);
         let sin_alpha = (1.0 - cos_alpha * cos_alpha).max(0.0).sqrt();
 
         // Bend direction towards pole target (Gram-Schmidt projection perpendicular to dir)
@@ -174,10 +188,7 @@ impl TwoBoneIk {
         let middle = r + dir * (len_a * cos_alpha) + bend_dir * (len_a * sin_alpha);
         let end = r + dir * clamped_dist;
 
-        (
-            [middle.x, middle.y, middle.z],
-            [end.x, end.y, end.z],
-        )
+        ([middle.x, middle.y, middle.z], [end.x, end.y, end.z])
     }
 }
 

@@ -1,7 +1,7 @@
 //! Mesh and vertex data structures
 
-use wgpu::{Buffer, Device, BufferUsages, util::DeviceExt};
 use bytemuck::{Pod, Zeroable};
+use wgpu::{Buffer, BufferUsages, Device, util::DeviceExt};
 
 /// Vertex data structure
 #[repr(C)]
@@ -22,7 +22,7 @@ impl Vertex {
             color,
         }
     }
-    
+
     pub fn desc() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
@@ -74,15 +74,15 @@ impl Mesh {
             contents: bytemuck::cast_slice(&vertices),
             usage: BufferUsages::VERTEX,
         });
-        
+
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Index Buffer"),
             contents: bytemuck::cast_slice(&indices),
             usage: BufferUsages::INDEX,
         });
-        
+
         let num_indices = indices.len() as u32;
-        
+
         Self {
             vertex_buffer,
             index_buffer,
@@ -91,11 +91,11 @@ impl Mesh {
             indices,
         }
     }
-    
+
     /// Create a quad mesh
     pub fn create_quad(device: &Device, size: f32) -> Self {
         let half_size = size / 2.0;
-        
+
         let vertices = vec![
             Vertex::new(
                 [-half_size, -half_size, 0.0],
@@ -122,45 +122,79 @@ impl Mesh {
                 [1.0, 1.0, 1.0, 1.0],
             ),
         ];
-        
+
         let indices = vec![0, 1, 2, 0, 2, 3];
-        
+
         Self::new(device, vertices, indices)
     }
-    
+
     /// Create a cube mesh
     pub fn create_cube(device: &Device, size: f32) -> Self {
         let half_size = size / 2.0;
-        
+
         let vertices = vec![
             // Front face
-            Vertex::new([-half_size, -half_size, half_size], [0.0, 1.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 1.0]),
-            Vertex::new([half_size, -half_size, half_size], [1.0, 1.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]),
-            Vertex::new([half_size, half_size, half_size], [1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0]),
-            Vertex::new([-half_size, half_size, half_size], [0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 1.0, 0.0, 1.0]),
-            
+            Vertex::new(
+                [-half_size, -half_size, half_size],
+                [0.0, 1.0],
+                [0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0, 1.0],
+            ),
+            Vertex::new(
+                [half_size, -half_size, half_size],
+                [1.0, 1.0],
+                [0.0, 0.0, 1.0],
+                [0.0, 1.0, 0.0, 1.0],
+            ),
+            Vertex::new(
+                [half_size, half_size, half_size],
+                [1.0, 0.0],
+                [0.0, 0.0, 1.0],
+                [0.0, 0.0, 1.0, 1.0],
+            ),
+            Vertex::new(
+                [-half_size, half_size, half_size],
+                [0.0, 0.0],
+                [0.0, 0.0, 1.0],
+                [1.0, 1.0, 0.0, 1.0],
+            ),
             // Back face
-            Vertex::new([half_size, -half_size, -half_size], [0.0, 1.0], [0.0, 0.0, -1.0], [1.0, 0.0, 1.0, 1.0]),
-            Vertex::new([-half_size, -half_size, -half_size], [1.0, 1.0], [0.0, 0.0, -1.0], [0.0, 1.0, 1.0, 1.0]),
-            Vertex::new([-half_size, half_size, -half_size], [1.0, 0.0], [0.0, 0.0, -1.0], [1.0, 1.0, 1.0, 1.0]),
-            Vertex::new([half_size, half_size, -half_size], [0.0, 0.0], [0.0, 0.0, -1.0], [0.5, 0.5, 0.5, 1.0]),
+            Vertex::new(
+                [half_size, -half_size, -half_size],
+                [0.0, 1.0],
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 1.0, 1.0],
+            ),
+            Vertex::new(
+                [-half_size, -half_size, -half_size],
+                [1.0, 1.0],
+                [0.0, 0.0, -1.0],
+                [0.0, 1.0, 1.0, 1.0],
+            ),
+            Vertex::new(
+                [-half_size, half_size, -half_size],
+                [1.0, 0.0],
+                [0.0, 0.0, -1.0],
+                [1.0, 1.0, 1.0, 1.0],
+            ),
+            Vertex::new(
+                [half_size, half_size, -half_size],
+                [0.0, 0.0],
+                [0.0, 0.0, -1.0],
+                [0.5, 0.5, 0.5, 1.0],
+            ),
         ];
-        
+
         let indices = vec![
             // Front face
-            0, 1, 2, 0, 2, 3,
-            // Back face
-            4, 5, 6, 4, 6, 7,
-            // Top face
-            3, 2, 7, 3, 7, 6,
-            // Bottom face
-            5, 4, 1, 5, 1, 0,
-            // Right face
-            1, 4, 7, 1, 7, 2,
-            // Left face
+            0, 1, 2, 0, 2, 3, // Back face
+            4, 5, 6, 4, 6, 7, // Top face
+            3, 2, 7, 3, 7, 6, // Bottom face
+            5, 4, 1, 5, 1, 0, // Right face
+            1, 4, 7, 1, 7, 2, // Left face
             5, 0, 3, 5, 3, 6,
         ];
-        
+
         Self::new(device, vertices, indices)
     }
 }

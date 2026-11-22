@@ -3,10 +3,10 @@
 //! Provides a flexible Behavior Tree engine (Selectors, Sequences, Inverters, Actions, Conditions, Blackboard)
 //! and a 3D waypoint navigation graph with non-Euclidean portal-aware A* pathfinding.
 
-use std::collections::{HashMap, BinaryHeap};
-use std::cmp::Ordering;
-use cgmath::{Point3, InnerSpace};
 use crate::manifold::ChartId;
+use cgmath::{InnerSpace, Point3};
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, HashMap};
 
 // ─── Behavior Tree System ──────────────────────────────────────────────────
 
@@ -75,7 +75,10 @@ pub struct SequenceNode {
 
 impl SequenceNode {
     pub fn new(children: Vec<Box<dyn BehaviorNode>>) -> Self {
-        Self { children, current_idx: 0 }
+        Self {
+            children,
+            current_idx: 0,
+        }
     }
 }
 
@@ -109,7 +112,10 @@ pub struct SelectorNode {
 
 impl SelectorNode {
     pub fn new(children: Vec<Box<dyn BehaviorNode>>) -> Self {
-        Self { children, current_idx: 0 }
+        Self {
+            children,
+            current_idx: 0,
+        }
     }
 }
 
@@ -222,7 +228,10 @@ impl Eq for State {}
 
 impl Ord for State {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.f_score.partial_cmp(&self.f_score).unwrap_or(Ordering::Equal)
+        other
+            .f_score
+            .partial_cmp(&self.f_score)
+            .unwrap_or(Ordering::Equal)
     }
 }
 
@@ -251,7 +260,9 @@ impl NavGraph {
 
     /// Connect two nodes bidirectionally with spatial distance cost
     pub fn connect(&mut self, a: usize, b: usize) {
-        if a >= self.nodes.len() || b >= self.nodes.len() { return; }
+        if a >= self.nodes.len() || b >= self.nodes.len() {
+            return;
+        }
         let cost = (self.nodes[a].pos - self.nodes[b].pos).magnitude();
         self.nodes[a].neighbors.push((b, cost));
         self.nodes[b].neighbors.push((a, cost));
@@ -259,9 +270,15 @@ impl NavGraph {
 
     /// Connect two nodes through a portal (even if in different charts)
     pub fn connect_portal(&mut self, node_in_chart1: usize, node_in_chart2: usize, traversal_cost: f32) {
-        if node_in_chart1 >= self.nodes.len() || node_in_chart2 >= self.nodes.len() { return; }
-        self.nodes[node_in_chart1].neighbors.push((node_in_chart2, traversal_cost));
-        self.nodes[node_in_chart2].neighbors.push((node_in_chart1, traversal_cost));
+        if node_in_chart1 >= self.nodes.len() || node_in_chart2 >= self.nodes.len() {
+            return;
+        }
+        self.nodes[node_in_chart1]
+            .neighbors
+            .push((node_in_chart2, traversal_cost));
+        self.nodes[node_in_chart2]
+            .neighbors
+            .push((node_in_chart1, traversal_cost));
     }
 
     /// Find nearest node to a 3D position within the specified chart
@@ -270,7 +287,7 @@ impl NavGraph {
         for node in &self.nodes {
             if node.chart == chart {
                 let dist = (node.pos - pos).magnitude();
-                if best.as_ref().map_or(true, |(_, d)| dist < *d) {
+                if best.as_ref().is_none_or(|(_, d)| dist < *d) {
                     best = Some((node.id, dist));
                 }
             }
@@ -280,15 +297,23 @@ impl NavGraph {
 
     /// Find shortest path using A* search across 3D nodes and portals
     pub fn find_path(&self, start: usize, goal: usize) -> Option<Vec<usize>> {
-        if start >= self.nodes.len() || goal >= self.nodes.len() { return None; }
-        if start == goal { return Some(vec![start]); }
+        if start >= self.nodes.len() || goal >= self.nodes.len() {
+            return None;
+        }
+        if start == goal {
+            return Some(vec![start]);
+        }
 
         let mut dist: Vec<f32> = vec![f32::INFINITY; self.nodes.len()];
         let mut parent: Vec<Option<usize>> = vec![None; self.nodes.len()];
         let mut heap = BinaryHeap::new();
 
         dist[start] = 0.0;
-        heap.push(State { f_score: 0.0, g_score: 0.0, node: start });
+        heap.push(State {
+            f_score: 0.0,
+            g_score: 0.0,
+            node: start,
+        });
 
         let goal_pos = self.nodes[goal].pos;
 
@@ -320,7 +345,11 @@ impl NavGraph {
                     } else {
                         0.0
                     };
-                    heap.push(State { f_score: next_cost + h, g_score: next_cost, node: neighbor });
+                    heap.push(State {
+                        f_score: next_cost + h,
+                        g_score: next_cost,
+                        node: neighbor,
+                    });
                 }
             }
         }
@@ -341,7 +370,9 @@ mod tests {
         bb.set("energy", BlackboardValue::Float(100.0));
 
         let mut seq = SequenceNode::new(vec![
-            Box::new(ConditionNode::new(|bb| bb.get_float("energy").unwrap_or(0.0) > 50.0)),
+            Box::new(ConditionNode::new(|bb| {
+                bb.get_float("energy").unwrap_or(0.0) > 50.0
+            })),
             Box::new(ActionNode::new(|bb| {
                 bb.set("attacked", BlackboardValue::Bool(true));
                 NodeStatus::Success

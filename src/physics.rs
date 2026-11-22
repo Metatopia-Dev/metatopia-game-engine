@@ -6,8 +6,8 @@
 pub mod vehicle;
 pub use vehicle::{RaycastVehicle, WheelSuspension};
 
+use crate::collision::{AABB, Ray, RayHit, SphereCollider};
 use cgmath::{InnerSpace, Vector3};
-use crate::collision::{AABB, SphereCollider, Ray, RayHit};
 
 /// Type of rigid body mobility
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,8 +29,15 @@ pub enum PhysicsCollider {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GravityField {
     Constant(Vector3<f32>),
-    PointAttractor { center: Vector3<f32>, strength: f32 },
-    SphericalManifold { center: Vector3<f32>, surface_radius: f32, strength: f32 },
+    PointAttractor {
+        center: Vector3<f32>,
+        strength: f32,
+    },
+    SphericalManifold {
+        center: Vector3<f32>,
+        surface_radius: f32,
+        strength: f32,
+    },
 }
 
 /// Rigid body entity with physical attributes
@@ -75,8 +82,18 @@ impl RigidBody {
     }
 
     /// Create a new static or dynamic box rigid body
-    pub fn new_box(id: usize, pos: Vector3<f32>, half_extents: [f32; 3], body_type: BodyType, mass: f32) -> Self {
-        let inv_mass = if body_type == BodyType::Dynamic && mass > 0.0 { 1.0 / mass } else { 0.0 };
+    pub fn new_box(
+        id: usize,
+        pos: Vector3<f32>,
+        half_extents: [f32; 3],
+        body_type: BodyType,
+        mass: f32,
+    ) -> Self {
+        let inv_mass = if body_type == BodyType::Dynamic && mass > 0.0 {
+            1.0 / mass
+        } else {
+            0.0
+        };
         Self {
             id,
             body_type,
@@ -161,7 +178,9 @@ impl PhysicsWorld {
 
         // 1. Apply Gravity & Forces
         for body in &mut self.bodies {
-            if body.body_type != BodyType::Dynamic { continue; }
+            if body.body_type != BodyType::Dynamic {
+                continue;
+            }
 
             // Compute gravitational acceleration
             let g_acc = match self.gravity {
@@ -171,10 +190,18 @@ impl PhysicsWorld {
                     let dist = delta.magnitude().max(0.1);
                     (delta / dist) * (strength / (dist * dist)).min(50.0)
                 }
-                GravityField::SphericalManifold { center, surface_radius, strength } => {
+                GravityField::SphericalManifold {
+                    center,
+                    surface_radius,
+                    strength,
+                } => {
                     let delta = center - body.pos;
                     let dist = delta.magnitude();
-                    let dir = if dist > 0.0001 { delta / dist } else { Vector3::new(0.0, -1.0, 0.0) };
+                    let dir = if dist > 0.0001 {
+                        delta / dist
+                    } else {
+                        Vector3::new(0.0, -1.0, 0.0)
+                    };
                     dir * strength * (dist / surface_radius).clamp(0.1, 2.0)
                 }
             };
@@ -189,7 +216,9 @@ impl PhysicsWorld {
         // 2. Floor Collisions
         if let Some(floor) = self.floor_y {
             for body in &mut self.bodies {
-                if body.body_type != BodyType::Dynamic { continue; }
+                if body.body_type != BodyType::Dynamic {
+                    continue;
+                }
 
                 let radius = match &body.collider {
                     PhysicsCollider::Sphere(s) => s.radius,
@@ -263,8 +292,12 @@ impl PhysicsWorld {
                         let j = -(1.0 + e) * vel_along_norm / total_inv;
                         let impulse = normal * j;
 
-                        if b1.body_type == BodyType::Dynamic { b1.vel -= impulse * b1.inv_mass; }
-                        if b2.body_type == BodyType::Dynamic { b2.vel += impulse * b2.inv_mass; }
+                        if b1.body_type == BodyType::Dynamic {
+                            b1.vel -= impulse * b1.inv_mass;
+                        }
+                        if b2.body_type == BodyType::Dynamic {
+                            b2.vel += impulse * b2.inv_mass;
+                        }
                     }
                 }
             }
@@ -294,8 +327,12 @@ impl PhysicsWorld {
                             let e = b1.restitution.min(b2.restitution);
                             let j = -(1.0 + e) * vel_along_norm / total_inv;
                             let impulse = normal * j;
-                            if b1.body_type == BodyType::Dynamic { b1.vel += impulse * b1.inv_mass; }
-                            if b2.body_type == BodyType::Dynamic { b2.vel -= impulse * b2.inv_mass; }
+                            if b1.body_type == BodyType::Dynamic {
+                                b1.vel += impulse * b1.inv_mass;
+                            }
+                            if b2.body_type == BodyType::Dynamic {
+                                b2.vel -= impulse * b2.inv_mass;
+                            }
                         }
                     }
                 }
@@ -326,39 +363,41 @@ impl PhysicsWorld {
                             let e = b1.restitution.min(b2.restitution);
                             let j = -(1.0 + e) * vel_along_norm / total_inv;
                             let impulse = normal * j;
-                            if b2.body_type == BodyType::Dynamic { b2.vel += impulse * b2.inv_mass; }
-                            if b1.body_type == BodyType::Dynamic { b1.vel -= impulse * b1.inv_mass; }
+                            if b2.body_type == BodyType::Dynamic {
+                                b2.vel += impulse * b2.inv_mass;
+                            }
+                            if b1.body_type == BodyType::Dynamic {
+                                b1.vel -= impulse * b1.inv_mass;
+                            }
                         }
                     }
                 }
             }
-            (PhysicsCollider::Box(b1_box), PhysicsCollider::Box(b2_box)) => {
-                if b1_box.intersects(&b2_box) {
-                    let delta = b2.pos - b1.pos;
-                    let h1 = b1_box.half_extents();
-                    let h2 = b2_box.half_extents();
+            (PhysicsCollider::Box(b1_box), PhysicsCollider::Box(b2_box)) if b1_box.intersects(&b2_box) => {
+                let delta = b2.pos - b1.pos;
+                let h1 = b1_box.half_extents();
+                let h2 = b2_box.half_extents();
 
-                    let ox = (h1[0] + h2[0]) - delta.x.abs();
-                    let oy = (h1[1] + h2[1]) - delta.y.abs();
-                    let oz = (h1[2] + h2[2]) - delta.z.abs();
+                let ox = (h1[0] + h2[0]) - delta.x.abs();
+                let oy = (h1[1] + h2[1]) - delta.y.abs();
+                let oz = (h1[2] + h2[2]) - delta.z.abs();
 
-                    if ox > 0.0 && oy > 0.0 && oz > 0.0 {
-                        let normal = if ox < oy && ox < oz {
-                            Vector3::new(delta.x.signum(), 0.0, 0.0)
-                        } else if oy < oz {
-                            Vector3::new(0.0, delta.y.signum(), 0.0)
-                        } else {
-                            Vector3::new(0.0, 0.0, delta.z.signum())
-                        };
+                if ox > 0.0 && oy > 0.0 && oz > 0.0 {
+                    let normal = if ox < oy && ox < oz {
+                        Vector3::new(delta.x.signum(), 0.0, 0.0)
+                    } else if oy < oz {
+                        Vector3::new(0.0, delta.y.signum(), 0.0)
+                    } else {
+                        Vector3::new(0.0, 0.0, delta.z.signum())
+                    };
 
-                        let penetration = ox.min(oy).min(oz);
-                        let total_inv = b1.inv_mass + b2.inv_mass;
-                        if total_inv > 0.0 {
-                            b1.pos -= normal * (penetration * (b1.inv_mass / total_inv));
-                            b2.pos += normal * (penetration * (b2.inv_mass / total_inv));
-                            b1.sync_collider();
-                            b2.sync_collider();
-                        }
+                    let penetration = ox.min(oy).min(oz);
+                    let total_inv = b1.inv_mass + b2.inv_mass;
+                    if total_inv > 0.0 {
+                        b1.pos -= normal * (penetration * (b1.inv_mass / total_inv));
+                        b2.pos += normal * (penetration * (b2.inv_mass / total_inv));
+                        b1.sync_collider();
+                        b2.sync_collider();
                     }
                 }
             }
@@ -377,16 +416,16 @@ impl PhysicsWorld {
                 PhysicsCollider::Capsule { radius, height } => {
                     let aabb = AABB::from_center(
                         [body.pos.x, body.pos.y, body.pos.z],
-                        [*radius, radius + height * 0.5, *radius]
+                        [*radius, radius + height * 0.5, *radius],
                     );
                     ray.intersects_aabb(&aabb, max_dist)
                 }
             };
 
-            if let Some(h) = hit {
-                if nearest.as_ref().map_or(true, |(_, nh)| h.t < nh.t) {
-                    nearest = Some((body.id, h));
-                }
+            if let Some(h) = hit
+                && nearest.as_ref().is_none_or(|(_, nh)| h.t < nh.t)
+            {
+                nearest = Some((body.id, h));
             }
         }
 
@@ -403,12 +442,7 @@ mod tests {
     #[test]
     fn test_sphere_freefall_and_bounce() {
         let mut world = PhysicsWorld::new();
-        let body_id = world.add_body(RigidBody::new_sphere(
-            0,
-            Vector3::new(0.0, 5.0, 0.0),
-            0.5,
-            1.0,
-        ));
+        let body_id = world.add_body(RigidBody::new_sphere(0, Vector3::new(0.0, 5.0, 0.0), 0.5, 1.0));
 
         // Step for 1 second
         for _ in 0..60 {
@@ -428,12 +462,7 @@ mod tests {
             strength: 50.0,
         };
 
-        let body_id = world.add_body(RigidBody::new_sphere(
-            0,
-            Vector3::new(0.0, 10.0, 0.0),
-            0.5,
-            1.0,
-        ));
+        let body_id = world.add_body(RigidBody::new_sphere(0, Vector3::new(0.0, 10.0, 0.0), 0.5, 1.0));
 
         world.step(0.1);
         let body = &world.bodies[body_id];

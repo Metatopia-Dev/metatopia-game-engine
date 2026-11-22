@@ -18,8 +18,8 @@
 //!    of minimum radius $b_0 > 0$, connecting Universe A ($l > 0$, `chart_a`) and
 //!    Universe B ($l < 0$, `chart_b`).
 
-use cgmath::{InnerSpace, Point3, Vector3};
 use crate::manifold::ChartId;
+use cgmath::{InnerSpace, Point3, Vector3};
 
 /// Schwarzschild Black Hole configuration and relativistic optics calculator
 #[derive(Debug, Clone, Copy)]
@@ -64,7 +64,7 @@ impl SchwarzschildBlackHole {
     /// Critical impact parameter for photon capture $b_{\text{crit}} = \frac{3\sqrt{3}}{2} r_s$
     #[inline]
     pub fn critical_impact_parameter(&self) -> f32 {
-        2.598_076_2 * self.schwarzschild_radius
+        2.598_076 * self.schwarzschild_radius
     }
 
     /// Gravitational time dilation / redshift factor $\sqrt{1 - r_s / r}$ for $r > r_s$
@@ -179,7 +179,7 @@ impl SchwarzschildBlackHole {
             let k4_x = v4;
             let k4_v = self.null_geodesic_acceleration(x4, v4);
 
-            x = x + (k1_x + k2_x * 2.0 + k3_x * 2.0 + k4_x) * (dt / 6.0);
+            x += (k1_x + k2_x * 2.0 + k3_x * 2.0 + k4_x) * (dt / 6.0);
             v = (v + (k1_v + k2_v * 2.0 + k3_v * 2.0 + k4_v) * (dt / 6.0)).normalize();
             points.push(x);
         }
@@ -267,11 +267,7 @@ impl MorrisThorneWormhole {
     /// Active manifold chart for proper coordinate $l$ (`chart_a` when $l \ge 0$, `chart_b` when $l < 0$)
     #[inline]
     pub fn active_chart(&self, l: f32) -> ChartId {
-        if l >= 0.0 {
-            self.chart_a
-        } else {
-            self.chart_b
-        }
+        if l >= 0.0 { self.chart_a } else { self.chart_b }
     }
 
     /// Convert wormhole state $(l, \theta, \phi)$ into 3D world position and active `ChartId`
@@ -327,7 +323,8 @@ impl MorrisThorneWormhole {
 
         let w = dt / 6.0;
         let raw_phi = state.phi + (k1.2 + 2.0 * k2.2 + 2.0 * k3.2 + k4.2) * w;
-        let wrapped_phi = (raw_phi + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        let wrapped_phi =
+            (raw_phi + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         WormholeState {
             l: state.l + (k1.0 + 2.0 * k2.0 + 2.0 * k3.0 + k4.0) * w,
             theta: (state.theta + (k1.1 + 2.0 * k2.1 + 2.0 * k3.1 + k4.1) * w)
@@ -381,14 +378,10 @@ mod tests {
         assert!(res.captured_by_horizon);
 
         // Accretion disk Doppler beaming: approaching side (+x or -x depending on spin) vs receding side
-        let (_, boost_pos_x) = bh.accretion_disk_doppler(
-            Point3::new(4.0, 0.0, 0.0),
-            Vector3::new(0.0, 0.0, -1.0),
-        );
-        let (_, boost_neg_x) = bh.accretion_disk_doppler(
-            Point3::new(-4.0, 0.0, 0.0),
-            Vector3::new(0.0, 0.0, -1.0),
-        );
+        let (_, boost_pos_x) =
+            bh.accretion_disk_doppler(Point3::new(4.0, 0.0, 0.0), Vector3::new(0.0, 0.0, -1.0));
+        let (_, boost_neg_x) =
+            bh.accretion_disk_doppler(Point3::new(-4.0, 0.0, 0.0), Vector3::new(0.0, 0.0, -1.0));
         assert!(
             (boost_pos_x - boost_neg_x).abs() > 0.5,
             "Relativistic Doppler beaming must produce strong approaching/receding asymmetry"

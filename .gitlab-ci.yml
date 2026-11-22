@@ -1,0 +1,13 @@
+image: rust:latest
+
+stages:
+  - verify
+
+rust_quality_gate:
+  stage: verify
+  script:
+    - rustup component add rustfmt clippy
+    - cargo fmt --check
+    - cargo clippy --lib --bin metatopia --tests -- -D warnings
+    - cargo test --lib --tests
+    - cargo check --examples

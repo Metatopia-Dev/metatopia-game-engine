@@ -4,4 +4,4 @@
 
 pub mod sky;
 
-pub use sky::{TimeOfDay, VolumetricFog, AtmosphereController};
+pub use sky::{AtmosphereController, TimeOfDay, VolumetricFog};

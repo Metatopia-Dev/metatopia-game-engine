@@ -2,7 +2,7 @@
 //!
 //! Provides JSON and binary scene serialization and loading for Metatopia scenes.
 
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::{Read, Write};
 
@@ -48,7 +48,13 @@ pub struct SceneEntityData {
 }
 
 impl SceneEntityData {
-    pub fn new(id: u32, name: impl Into<String>, mesh_type: impl Into<String>, pos: [f32; 3], color: [f32; 3]) -> Self {
+    pub fn new(
+        id: u32,
+        name: impl Into<String>,
+        mesh_type: impl Into<String>,
+        pos: [f32; 3],
+        color: [f32; 3],
+    ) -> Self {
         Self {
             id,
             name: name.into(),
@@ -117,7 +123,8 @@ impl SceneDocument {
     pub fn save_to_file(&self, path: &str) -> Result<(), String> {
         let json = self.to_json()?;
         let mut file = File::create(path).map_err(|e| format!("Failed to create file {}: {}", path, e))?;
-        file.write_all(json.as_bytes()).map_err(|e| format!("Failed to write file {}: {}", path, e))?;
+        file.write_all(json.as_bytes())
+            .map_err(|e| format!("Failed to write file {}: {}", path, e))?;
         Ok(())
     }
 
@@ -125,7 +132,8 @@ impl SceneDocument {
     pub fn load_from_file(path: &str) -> Result<Self, String> {
         let mut file = File::open(path).map_err(|e| format!("Failed to open file {}: {}", path, e))?;
         let mut contents = String::new();
-        file.read_to_string(&mut contents).map_err(|e| format!("Failed to read file {}: {}", path, e))?;
+        file.read_to_string(&mut contents)
+            .map_err(|e| format!("Failed to read file {}: {}", path, e))?;
         Self::from_json(&contents)
     }
 }

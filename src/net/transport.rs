@@ -2,9 +2,9 @@
 //!
 //! Provides packet framing, sequence tracking, ACK bitfields, and non-blocking I/O.
 
-use std::net::{UdpSocket, SocketAddr};
+use super::protocol::{ChannelType, PROTOCOL_MAGIC};
 use std::io;
-use super::protocol::{PROTOCOL_MAGIC, ChannelType};
+use std::net::{SocketAddr, UdpSocket};
 
 const HEADER_SIZE: usize = 11; // 2B magic + 1B channel + 2B seq + 2B ack + 4B ack_bits
 
@@ -44,7 +44,13 @@ impl PacketHeader {
         let ack = u16::from_le_bytes(buf[5..7].try_into().unwrap());
         let ack_bits = u32::from_le_bytes(buf[7..11].try_into().unwrap());
 
-        Ok(Self { magic, channel, seq, ack, ack_bits })
+        Ok(Self {
+            magic,
+            channel,
+            seq,
+            ack,
+            ack_bits,
+        })
     }
 }
 

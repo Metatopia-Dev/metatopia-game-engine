@@ -1,11 +1,11 @@
 //! Shader management for non-Euclidean rendering
 
-use wgpu::{
-    Device, ShaderModule, PipelineLayout, RenderPipeline,
-    VertexBufferLayout, ShaderModuleDescriptor, ShaderSource,
-};
 use std::collections::HashMap;
 use std::sync::Arc;
+use wgpu::{
+    Device, PipelineLayout, RenderPipeline, ShaderModule, ShaderModuleDescriptor, ShaderSource,
+    VertexBufferLayout,
+};
 
 /// Shader program for metric-aware rendering
 pub struct ShaderProgram {
@@ -26,8 +26,8 @@ pub enum GeometryType {
 impl ShaderProgram {
     /// Create a new shader program for non-Euclidean rendering
     pub fn from_wgsl(
-        device: &Device, 
-        vertex_src: &str, 
+        device: &Device,
+        vertex_src: &str,
         fragment_src: &str,
         geometry_type: GeometryType,
     ) -> Self {
@@ -35,12 +35,12 @@ impl ShaderProgram {
             label: Some("Non-Euclidean Vertex Shader"),
             source: ShaderSource::Wgsl(vertex_src.into()),
         });
-        
+
         let fragment_module = device.create_shader_module(ShaderModuleDescriptor {
             label: Some("Non-Euclidean Fragment Shader"),
             source: ShaderSource::Wgsl(fragment_src.into()),
         });
-        
+
         Self {
             vertex_module,
             fragment_module,
@@ -48,7 +48,7 @@ impl ShaderProgram {
             geometry_type,
         }
     }
-    
+
     /// Create a render pipeline with metric-aware transformations
     pub fn create_pipeline(
         &mut self,
@@ -97,7 +97,7 @@ impl ShaderProgram {
             },
             multiview: None,
         });
-        
+
         self.pipeline = Some(pipeline);
     }
 }
@@ -115,26 +115,26 @@ impl Shader {
             device,
         }
     }
-    
+
     pub fn load_program(
-        &mut self, 
-        name: &str, 
-        vertex_src: &str, 
+        &mut self,
+        name: &str,
+        vertex_src: &str,
         fragment_src: &str,
         geometry_type: GeometryType,
     ) {
         let program = ShaderProgram::from_wgsl(&self.device, vertex_src, fragment_src, geometry_type);
         self.programs.insert(name.to_string(), program);
     }
-    
+
     pub fn get_program(&self, name: &str) -> Option<&ShaderProgram> {
         self.programs.get(name)
     }
-    
+
     pub fn get_program_mut(&mut self, name: &str) -> Option<&mut ShaderProgram> {
         self.programs.get_mut(name)
     }
-    
+
     /// Create shaders for different geometries
     pub fn create_geometry_shaders(&mut self) {
         // Euclidean shader (standard)
@@ -178,7 +178,7 @@ impl Shader {
                 return out;
             }
         "#;
-        
+
         // Hyperbolic shader (Poincaré disk model)
         let hyperbolic_vertex = r#"
             struct VertexInput {
@@ -233,7 +233,7 @@ impl Shader {
                 return out;
             }
         "#;
-        
+
         // Spherical shader
         let spherical_vertex = r#"
             struct VertexInput {
@@ -284,7 +284,7 @@ impl Shader {
                 return out;
             }
         "#;
-        
+
         // Common fragment shader with portal support
         let fragment_shader = r#"
             struct VertexOutput {
@@ -327,9 +327,24 @@ impl Shader {
                 return vec4<f32>(base_color.rgb * diffuse, base_color.a);
             }
         "#;
-        
-        self.load_program("euclidean", euclidean_vertex, fragment_shader, GeometryType::Euclidean);
-        self.load_program("hyperbolic", hyperbolic_vertex, fragment_shader, GeometryType::Hyperbolic);
-        self.load_program("spherical", spherical_vertex, fragment_shader, GeometryType::Spherical);
+
+        self.load_program(
+            "euclidean",
+            euclidean_vertex,
+            fragment_shader,
+            GeometryType::Euclidean,
+        );
+        self.load_program(
+            "hyperbolic",
+            hyperbolic_vertex,
+            fragment_shader,
+            GeometryType::Hyperbolic,
+        );
+        self.load_program(
+            "spherical",
+            spherical_vertex,
+            fragment_shader,
+            GeometryType::Spherical,
+        );
     }
 }

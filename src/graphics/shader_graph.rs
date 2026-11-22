@@ -109,7 +109,8 @@ impl ShaderGraph {
 
     pub fn connect(&mut self, from_node: usize, from_slot: usize, to_node: usize, to_slot: usize) {
         // Remove existing connection to target slot
-        self.connections.retain(|c| !(c.to_node == to_node && c.to_slot == to_slot));
+        self.connections
+            .retain(|c| !(c.to_node == to_node && c.to_slot == to_slot));
         self.connections.push(NodeConnection {
             from_node,
             from_slot,
@@ -147,7 +148,10 @@ impl ShaderGraph {
                     body.push_str(&format!("    let {} = {:.4};\n", var_name, val));
                 }
                 ShaderNodeType::ConstantColor(col) => {
-                    body.push_str(&format!("    let {} = vec3<f32>({:.4}, {:.4}, {:.4});\n", var_name, col[0], col[1], col[2]));
+                    body.push_str(&format!(
+                        "    let {} = vec3<f32>({:.4}, {:.4}, {:.4});\n",
+                        var_name, col[0], col[1], col[2]
+                    ));
                 }
                 ShaderNodeType::Fresnel { power } => {
                     body.push_str(&format!("    let {} = pow(1.0 - max(dot(in_normal, vec3<f32>(0.0, 0.0, 1.0)), 0.0), {:.2});\n", var_name, power));
@@ -167,15 +171,27 @@ impl ShaderGraph {
                     body.push_str(&format!("    let {} = {} + {};\n", var_name, in_a, in_b));
                 }
                 ShaderNodeType::Lerp => {
-                    let in_a = self.find_input(node.id, 0).unwrap_or("vec3<f32>(0.0)".to_string());
-                    let in_b = self.find_input(node.id, 1).unwrap_or("vec3<f32>(1.0)".to_string());
+                    let in_a = self
+                        .find_input(node.id, 0)
+                        .unwrap_or("vec3<f32>(0.0)".to_string());
+                    let in_b = self
+                        .find_input(node.id, 1)
+                        .unwrap_or("vec3<f32>(1.0)".to_string());
                     let in_t = self.find_input(node.id, 2).unwrap_or("0.5".to_string());
-                    body.push_str(&format!("    let {} = mix({}, {}, {});\n", var_name, in_a, in_b, in_t));
+                    body.push_str(&format!(
+                        "    let {} = mix({}, {}, {});\n",
+                        var_name, in_a, in_b, in_t
+                    ));
                 }
                 ShaderNodeType::PbrOutput => {
-                    let albedo = self.find_input(node.id, 0).unwrap_or("vec3<f32>(0.8, 0.8, 0.8)".to_string());
+                    let albedo = self
+                        .find_input(node.id, 0)
+                        .unwrap_or("vec3<f32>(0.8, 0.8, 0.8)".to_string());
                     let emissive = self.find_input(node.id, 1).unwrap_or("0.0".to_string());
-                    body.push_str(&format!("    let {} = vec4<f32>({}, {});\n", var_name, albedo, emissive));
+                    body.push_str(&format!(
+                        "    let {} = vec4<f32>({}, {});\n",
+                        var_name, albedo, emissive
+                    ));
                 }
                 _ => {}
             }
@@ -188,7 +204,8 @@ impl ShaderGraph {
     }
 
     fn find_input(&self, target_node: usize, target_slot: usize) -> Option<String> {
-        self.connections.iter()
+        self.connections
+            .iter()
             .find(|c| c.to_node == target_node && c.to_slot == target_slot)
             .map(|c| format!("node_{}", c.from_node))
     }
@@ -204,13 +221,17 @@ mod tests {
     fn test_shader_graph_wgsl_generation() {
         let mut graph = ShaderGraph::new("Pulsing Cyber Neon");
 
-        let color_node = graph.add_node(ShaderNodeType::ConstantColor([0.0, 0.9, 1.0]), "Cyan", (100.0, 100.0));
+        let color_node = graph.add_node(
+            ShaderNodeType::ConstantColor([0.0, 0.9, 1.0]),
+            "Cyan",
+            (100.0, 100.0),
+        );
         let time_node = graph.add_node(ShaderNodeType::Time, "Time", (100.0, 200.0));
         let sin_node = graph.add_node(ShaderNodeType::Sine, "Sin Pulse", (250.0, 200.0));
 
         graph.connect(time_node, 0, sin_node, 0);
         graph.connect(color_node, 0, graph.master_node_id, 0); // Albedo
-        graph.connect(sin_node, 0, graph.master_node_id, 1);   // Emissive
+        graph.connect(sin_node, 0, graph.master_node_id, 1); // Emissive
 
         let wgsl = graph.generate_wgsl();
         assert!(wgsl.contains("evaluate_graph"));

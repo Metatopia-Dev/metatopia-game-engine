@@ -3,7 +3,7 @@
 //! Provides parent-child transform inheritance (position, rotation, scale),
 //! local-to-world matrix propagation with dirty-flag caching, and node traversal.
 
-use cgmath::{Point3, Vector3, Quaternion, Matrix4, SquareMatrix, Transform, One, Zero};
+use cgmath::{Matrix4, One, Point3, Quaternion, SquareMatrix, Transform, Vector3, Zero};
 
 /// Unique identifier for a scene node
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -106,7 +106,9 @@ impl SceneGraph {
 
     /// Mark a node and all its descendants as dirty (requiring world matrix recalculation)
     pub fn mark_dirty(&mut self, node_id: NodeId) {
-        if node_id.0 >= self.nodes.len() { return; }
+        if node_id.0 >= self.nodes.len() {
+            return;
+        }
         self.nodes[node_id.0].dirty = true;
 
         let children = self.nodes[node_id.0].children.clone();
@@ -216,6 +218,10 @@ mod tests {
 
         assert!((car_pos.x - 10.0).abs() < 1e-4);
         assert!((turret_pos.x - 10.0).abs() < 1e-4 && (turret_pos.y - 2.0).abs() < 1e-4);
-        assert!((barrel_pos.x - 10.0).abs() < 1e-4 && (barrel_pos.y - 2.0).abs() < 1e-4 && (barrel_pos.z - 3.0).abs() < 1e-4);
+        assert!(
+            (barrel_pos.x - 10.0).abs() < 1e-4
+                && (barrel_pos.y - 2.0).abs() < 1e-4
+                && (barrel_pos.z - 3.0).abs() < 1e-4
+        );
     }
 }

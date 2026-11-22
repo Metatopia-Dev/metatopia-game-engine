@@ -1,121 +1,154 @@
 //! Metatopia Non-Euclidean Game Engine
-//! 
+//!
 //! A game engine that treats space as a manifold with support for
 //! curved geometries, portals, and seamless space transitions.
 
-pub mod core;
-pub mod graphics;
-pub mod input;
-pub mod ecs;
-pub mod resources;
-pub mod math;
-pub mod time;
-pub mod window;
-pub mod manifold;
-pub mod scoring;
-pub mod collision;
-pub mod audio;
-pub mod quickstart;
-pub mod particles;
-pub mod physics;
-pub mod geometry;
-pub mod animation;
-pub mod scene;
 pub mod ai;
-pub mod lighting;
-pub mod ui;
-pub mod decals;
-pub mod net;
-pub mod scripting;
-pub mod vr;
+pub mod animation;
 pub mod assets;
 pub mod atmosphere;
-pub mod terrain;
-pub mod wasm;
+pub mod audio;
+pub mod collision;
+pub mod core;
+pub mod decals;
+pub mod ecs;
+pub mod geometry;
+pub mod graphics;
+pub mod input;
+pub mod lighting;
+pub mod manifold;
+pub mod math;
+pub mod net;
+pub mod particles;
 pub mod photonics;
+pub mod physics;
+pub mod quickstart;
 pub mod relativity;
+pub mod resources;
+pub mod scene;
+pub mod scoring;
+pub mod scripting;
+pub mod terrain;
+pub mod time;
+pub mod ui;
+pub mod vr;
+pub mod wasm;
+pub mod window;
 
 // Re-export commonly used types
+pub use ai::{
+    ActionNode, BehaviorNode, Blackboard, BlackboardValue, ConditionNode, InverterNode, NavGraph, NavNode,
+    NodeStatus, SelectorNode, SequenceNode,
+};
+pub use animation::{
+    Bone, EaseFunction, Interpolate, Keyframe, KeyframeTrack, LoopMode, Skeleton, Tween, TwoBoneIk,
+};
+pub use assets::{LoadedMesh, ModelLoader, SceneDocument, SceneEntityData, SceneEnvironmentData};
+pub use atmosphere::{AtmosphereController, TimeOfDay, VolumetricFog};
+pub use audio::{AttenuationModel, AudioEngine, AudioListener, SpatialAudioEngine, SpatialSoundSource};
+pub use collision::{AABB, Collider, CollisionWorld, Ray, RayHit, SphereCollider};
 pub use core::{Engine, EngineConfig, GameState};
-pub use photonics::{PhotonicsSimulator, PhotonicsConfig, ArchitectureMode, SimMetrics};
-pub use relativity::{SchwarzschildBlackHole, SchwarzschildRayResult, MorrisThorneWormhole, WormholeState};
-pub use ecs::{World, Entity, Component, Velocity, Renderable, Transform as EcsTransform, TransformSystem, PortalTransitionSystem};
-pub use graphics::{Renderer, RenderContext, Color, Mesh, Vertex, Camera, camera::FPSCameraController, ShaderGraph, ShaderNode, ShaderNodeType, NodeConnection};
-pub use input::{InputManager, InputEvent, KeyCode, MouseButton, GamepadButton, GamepadAxis};
-pub use math::{Vec2, Vec3, Mat4, Transform};
-pub use resources::{ResourceManager, AssetLoader};
-pub use time::{Time, Timer};
-pub use window::{Window, WindowBuilder, WindowEvent};
-pub use scoring::{ScoreTracker, ScoreEvent, HudData};
-pub use collision::{AABB, SphereCollider, Ray, RayHit, Collider, CollisionWorld};
-pub use audio::{AudioEngine, AudioListener, SpatialSoundSource, AttenuationModel, SpatialAudioEngine};
-pub use particles::{Particle, ParticleEmitter, EmitterShape, ParticleSystem};
-pub use physics::{RigidBody, BodyType, PhysicsCollider, GravityField, PhysicsWorld, RaycastVehicle, WheelSuspension};
-pub use geometry::ProceduralMesh;
-pub use animation::{EaseFunction, Tween, Keyframe, KeyframeTrack, LoopMode, Interpolate, Bone, Skeleton, TwoBoneIk};
-pub use scene::{SceneGraph, SceneNode, NodeId};
-pub use ai::{BehaviorNode, SequenceNode, SelectorNode, InverterNode, ActionNode, ConditionNode, NodeStatus, Blackboard, BlackboardValue, NavGraph, NavNode};
-pub use lighting::{LightManager, PointLight, SpotLight, DirectionalLight, GpuLight};
-pub use ui::{UiCanvas, Rect, Anchor, DamagePopup, UiQuad};
 pub use decals::{Decal, DecalSystem, DecalType};
-pub use net::{NetServer, NetClient, ClientMessage, ServerMessage, EntityState, ChannelType, Snapshot, SnapshotBuffer, ClientPrediction};
+pub use ecs::{
+    Component, Entity, PortalTransitionSystem, Renderable, Transform as EcsTransform, TransformSystem,
+    Velocity, World,
+};
+pub use geometry::ProceduralMesh;
+pub use graphics::{
+    Camera, Color, Mesh, NodeConnection, RenderContext, Renderer, ShaderGraph, ShaderNode, ShaderNodeType,
+    Vertex, camera::FPSCameraController,
+};
+pub use input::{GamepadAxis, GamepadButton, InputEvent, InputManager, KeyCode, MouseButton};
+pub use lighting::{DirectionalLight, GpuLight, LightManager, PointLight, SpotLight};
+pub use math::{Mat4, Transform, Vec2, Vec3};
+pub use net::{
+    ChannelType, ClientMessage, ClientPrediction, EntityState, NetClient, NetServer, ServerMessage, Snapshot,
+    SnapshotBuffer,
+};
+pub use particles::{EmitterShape, Particle, ParticleEmitter, ParticleSystem};
+pub use photonics::{ArchitectureMode, PhotonicsConfig, PhotonicsSimulator, SimMetrics};
+pub use physics::{
+    BodyType, GravityField, PhysicsCollider, PhysicsWorld, RaycastVehicle, RigidBody, WheelSuspension,
+};
+pub use relativity::{MorrisThorneWormhole, SchwarzschildBlackHole, SchwarzschildRayResult, WormholeState};
+pub use resources::{AssetLoader, ResourceManager};
+pub use scene::{NodeId, SceneGraph, SceneNode};
+pub use scoring::{HudData, ScoreEvent, ScoreTracker};
 pub use scripting::{ScriptEngine, ScriptEntityState};
-pub use vr::{StereoCameraRig, StereoMode, Eye, VrHeadPose, VrController, VrHand, VrTrackingContext};
-pub use assets::{SceneDocument, SceneEntityData, SceneEnvironmentData, LoadedMesh, ModelLoader};
-pub use atmosphere::{TimeOfDay, VolumetricFog, AtmosphereController};
-pub use terrain::{VoxelType, VoxelChunk};
-pub use wasm::{WasmConfig, WebXrSession, WasmExportRunner};
+pub use terrain::{VoxelChunk, VoxelType};
+pub use time::{Time, Timer};
+pub use ui::{Anchor, DamagePopup, Rect, UiCanvas, UiQuad};
+pub use vr::{Eye, StereoCameraRig, StereoMode, VrController, VrHand, VrHeadPose, VrTrackingContext};
+pub use wasm::{WasmConfig, WasmExportRunner, WebXrSession};
+pub use window::{Window, WindowBuilder, WindowEvent};
 
 // Prelude module for easy imports
 pub mod prelude {
+    pub use crate::ai::{
+        ActionNode, BehaviorNode, Blackboard, BlackboardValue, ConditionNode, InverterNode, NavGraph,
+        NavNode, NodeStatus, SelectorNode, SequenceNode,
+    };
+    pub use crate::animation::{
+        Bone, EaseFunction, Interpolate, Keyframe, KeyframeTrack, LoopMode, Skeleton, Tween, TwoBoneIk,
+    };
+    pub use crate::assets::{LoadedMesh, ModelLoader, SceneDocument, SceneEntityData, SceneEnvironmentData};
+    pub use crate::atmosphere::{AtmosphereController, TimeOfDay, VolumetricFog};
+    pub use crate::audio::{
+        AttenuationModel, AudioEngine, AudioListener, SpatialAudioEngine, SpatialSoundSource,
+    };
+    pub use crate::collision::{AABB, Collider, CollisionWorld, Ray, RayHit, SphereCollider};
     pub use crate::core::{Engine, EngineConfig, GameState};
-    pub use crate::ecs::{World, Entity, Component, Velocity, Renderable,
-                         Transform as EcsTransform, TransformSystem, PortalTransitionSystem};
-    pub use crate::graphics::{Renderer, RenderContext, Color, Mesh, Vertex,
-                              Camera, camera::FPSCameraController, ShaderGraph, ShaderNode, ShaderNodeType, NodeConnection};
-    pub use crate::input::{InputManager, InputEvent, KeyCode, MouseButton, GamepadButton, GamepadAxis};
-    pub use crate::math::{Vec2, Vec3, Mat4, Transform};
-    pub use crate::resources::{ResourceManager, AssetLoader};
-    pub use crate::time::{Time, Timer};
-    pub use crate::window::{Window, WindowBuilder, WindowEvent};
-    pub use crate::scoring::{ScoreTracker, ScoreEvent, HudData};
-    pub use crate::collision::{AABB, SphereCollider, Ray, RayHit, Collider, CollisionWorld};
-    pub use crate::audio::{AudioEngine, AudioListener, SpatialSoundSource, AttenuationModel, SpatialAudioEngine};
-    pub use crate::manifold::{Manifold, Chart, ChartId, Portal, PortalId, PortalShape,
-                              GeometryType, MetricTensor, ChristoffelSymbols, Geodesic, ManifoldPosition,
-                              ManifoldRay, ManifoldRayHit, ManifoldRayTrace, ManifoldRaycaster,
-                              PortalBenchmarkMetrics, GeodesicParticle, GeodesicParticleSwarm};
-    pub use crate::particles::{Particle, ParticleEmitter, EmitterShape, ParticleSystem};
-    pub use crate::physics::{RigidBody, BodyType, PhysicsCollider, GravityField, PhysicsWorld, RaycastVehicle, WheelSuspension};
+    pub use crate::decals::{Decal, DecalSystem, DecalType};
+    pub use crate::ecs::{
+        Component, Entity, PortalTransitionSystem, Renderable, Transform as EcsTransform, TransformSystem,
+        Velocity, World,
+    };
     pub use crate::geometry::ProceduralMesh;
-    pub use crate::animation::{EaseFunction, Tween, Keyframe, KeyframeTrack, LoopMode, Interpolate, Bone, Skeleton, TwoBoneIk};
-    pub use crate::scene::{SceneGraph, SceneNode, NodeId};
-    pub use crate::ai::{BehaviorNode, SequenceNode, SelectorNode, InverterNode, ActionNode, ConditionNode, NodeStatus, Blackboard, BlackboardValue, NavGraph, NavNode};
-    pub use crate::lighting::{LightManager, PointLight, SpotLight, DirectionalLight, GpuLight};
-    pub use crate::ui::{UiCanvas, Rect, Anchor, DamagePopup, UiQuad};
-    pub use crate::decals::{Decal, DecalType, DecalSystem};
-    pub use crate::net::{NetServer, NetClient, ClientMessage, ServerMessage, EntityState, ChannelType, Snapshot, SnapshotBuffer, ClientPrediction};
+    pub use crate::graphics::{
+        Camera, Color, Mesh, NodeConnection, RenderContext, Renderer, ShaderGraph, ShaderNode,
+        ShaderNodeType, Vertex, camera::FPSCameraController,
+    };
+    pub use crate::input::{GamepadAxis, GamepadButton, InputEvent, InputManager, KeyCode, MouseButton};
+    pub use crate::lighting::{DirectionalLight, GpuLight, LightManager, PointLight, SpotLight};
+    pub use crate::manifold::{
+        Chart, ChartId, ChristoffelSymbols, Geodesic, GeodesicParticle, GeodesicParticleSwarm, GeometryType,
+        Manifold, ManifoldPosition, ManifoldRay, ManifoldRayHit, ManifoldRayTrace, ManifoldRaycaster,
+        MetricTensor, Portal, PortalBenchmarkMetrics, PortalId, PortalShape,
+    };
+    pub use crate::math::{Mat4, Transform, Vec2, Vec3};
+    pub use crate::net::{
+        ChannelType, ClientMessage, ClientPrediction, EntityState, NetClient, NetServer, ServerMessage,
+        Snapshot, SnapshotBuffer,
+    };
+    pub use crate::particles::{EmitterShape, Particle, ParticleEmitter, ParticleSystem};
+    pub use crate::photonics::{ArchitectureMode, PhotonicsConfig, PhotonicsSimulator, SimMetrics};
+    pub use crate::physics::{
+        BodyType, GravityField, PhysicsCollider, PhysicsWorld, RaycastVehicle, RigidBody, WheelSuspension,
+    };
+    pub use crate::relativity::{
+        MorrisThorneWormhole, SchwarzschildBlackHole, SchwarzschildRayResult, WormholeState,
+    };
+    pub use crate::resources::{AssetLoader, ResourceManager};
+    pub use crate::scene::{NodeId, SceneGraph, SceneNode};
+    pub use crate::scoring::{HudData, ScoreEvent, ScoreTracker};
     pub use crate::scripting::{ScriptEngine, ScriptEntityState};
-    pub use crate::vr::{StereoCameraRig, StereoMode, Eye, VrHeadPose, VrController, VrHand, VrTrackingContext};
-    pub use crate::assets::{SceneDocument, SceneEntityData, SceneEnvironmentData, LoadedMesh, ModelLoader};
-    pub use crate::atmosphere::{TimeOfDay, VolumetricFog, AtmosphereController};
-    pub use crate::terrain::{VoxelType, VoxelChunk};
-    pub use crate::wasm::{WasmConfig, WebXrSession, WasmExportRunner};
-    pub use crate::photonics::{PhotonicsSimulator, PhotonicsConfig, ArchitectureMode, SimMetrics};
-    pub use crate::relativity::{SchwarzschildBlackHole, SchwarzschildRayResult, MorrisThorneWormhole, WormholeState};
-    pub use cgmath::{Point3, Vector3, Quaternion};
+    pub use crate::terrain::{VoxelChunk, VoxelType};
+    pub use crate::time::{Time, Timer};
+    pub use crate::ui::{Anchor, DamagePopup, Rect, UiCanvas, UiQuad};
+    pub use crate::vr::{
+        Eye, StereoCameraRig, StereoMode, VrController, VrHand, VrHeadPose, VrTrackingContext,
+    };
+    pub use crate::wasm::{WasmConfig, WasmExportRunner, WebXrSession};
+    pub use crate::window::{Window, WindowBuilder, WindowEvent};
+    pub use cgmath::{Point3, Quaternion, Vector3};
 }
-pub use manifold::{
-    Manifold, ManifoldPosition, ManifoldOrientation,
-    Chart, ChartId, LocalCoordinate,
-    Portal, PortalId, PortalShape, PortalBounds,
-    Geodesic, GeodesicPath,
-    Metric, MetricTensor, GeometryType, ChristoffelSymbols,
-    ManifoldRay, ManifoldRayHit, ManifoldRayTrace, ManifoldRaycaster,
-    PortalBenchmarkMetrics, GeodesicParticle, GeodesicParticleSwarm,
-};
 pub use manifold::geodesic::GeodesicRay;
-
+pub use manifold::{
+    Chart, ChartId, ChristoffelSymbols, Geodesic, GeodesicParticle, GeodesicParticleSwarm, GeodesicPath,
+    GeometryType, LocalCoordinate, Manifold, ManifoldOrientation, ManifoldPosition, ManifoldRay,
+    ManifoldRayHit, ManifoldRayTrace, ManifoldRaycaster, Metric, MetricTensor, Portal,
+    PortalBenchmarkMetrics, PortalBounds, PortalId, PortalShape,
+};
 
 #[cfg(test)]
 mod tests {
@@ -126,7 +159,7 @@ mod tests {
         let manifold = Manifold::new();
         assert_eq!(manifold.charts().len(), 1);
     }
-    
+
     #[test]
     fn geodesic_computation() {
         use cgmath::Point3;
@@ -135,7 +168,7 @@ mod tests {
             Point3::new(0.0, 0.0, 0.0),
             Point3::new(1.0, 1.0, 0.0),
             &metric,
-            10
+            10,
         );
         assert_eq!(path.points.len(), 11);
     }

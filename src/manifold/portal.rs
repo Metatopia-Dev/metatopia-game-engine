@@ -1,7 +1,7 @@
 //! Portal system for connecting non-Euclidean spaces
 
-use cgmath::{Point3, Vector3, Matrix4, InnerSpace, Transform, SquareMatrix};
 use super::ChartId;
+use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Transform, Vector3};
 
 /// Unique identifier for a portal
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,7 +63,7 @@ impl Portal {
             height: 3.0,
             shape: PortalShape::Rectangular,
         };
-        
+
         Self {
             id,
             from_chart,
@@ -76,15 +76,9 @@ impl Portal {
             bidirectional: true,
         }
     }
-    
+
     /// Configure custom portal bounds (normal, width, height, shape)
-    pub fn with_bounds(
-        mut self,
-        normal: Vector3<f32>,
-        width: f32,
-        height: f32,
-        shape: PortalShape,
-    ) -> Self {
+    pub fn with_bounds(mut self, normal: Vector3<f32>, width: f32, height: f32, shape: PortalShape) -> Self {
         self.bounds.normal = normal.normalize();
         self.bounds.width = width;
         self.bounds.height = height;
@@ -116,24 +110,24 @@ impl Portal {
     pub fn id(&self) -> PortalId {
         self.id
     }
-    
+
     /// Get source chart
     pub fn source_chart(&self) -> ChartId {
         self.from_chart
     }
-    
+
     /// Get target chart
     pub fn target_chart(&self) -> ChartId {
         self.to_chart
     }
-    
+
     /// Transform a point through the portal (pivoting around `from_position` to `to_position`)
     pub fn transform_point(&self, point: Point3<f32>) -> Point3<f32> {
         let local_offset = point - self.from_position;
         let transformed_offset = self.transform.transform_vector(local_offset);
         self.to_position + transformed_offset
     }
-    
+
     /// Transform a vector (direction) through the portal
     pub fn transform_vector(&self, vector: Vector3<f32>) -> Vector3<f32> {
         self.transform.transform_vector(vector)
@@ -165,26 +159,26 @@ impl Portal {
         }
         None
     }
-    
+
     /// Check if a ray intersects the portal
     pub fn ray_intersection(&self, origin: Point3<f32>, direction: Vector3<f32>) -> Option<Point3<f32>> {
         // Plane equation: (p - center) · normal = 0
         let denominator = direction.dot(self.bounds.normal);
-        
+
         // Ray is parallel to portal plane
         if denominator.abs() < 1e-6 {
             return None;
         }
-        
+
         let t = (self.bounds.center - origin).dot(self.bounds.normal) / denominator;
-        
+
         // Intersection is behind the ray origin
         if t < 0.0 {
             return None;
         }
-        
+
         let intersection = origin + direction * t;
-        
+
         // Check if intersection is within portal bounds
         if self.contains_point(intersection) {
             Some(intersection)
@@ -192,11 +186,11 @@ impl Portal {
             None
         }
     }
-    
+
     /// Check if a point is within the portal bounds
     pub fn contains_point(&self, point: Point3<f32>) -> bool {
         let local = point - self.bounds.center;
-        
+
         match self.bounds.shape {
             PortalShape::Rectangular => {
                 // Project onto portal plane using singularity-free reference up vector
@@ -208,10 +202,10 @@ impl Portal {
                 };
                 let right = n.cross(ref_up).normalize();
                 let up = right.cross(n).normalize();
-                
+
                 let x = local.dot(right);
                 let y = local.dot(up);
-                
+
                 x.abs() <= self.bounds.width / 2.0 && y.abs() <= self.bounds.height / 2.0
             }
             PortalShape::Circular => {
@@ -224,39 +218,38 @@ impl Portal {
             }
         }
     }
-    
+
     /// Get the view matrix looking through the portal
     pub fn get_view_matrix(&self, camera_position: Point3<f32>) -> Matrix4<f32> {
         // Transform camera position through portal
         let transformed_position = self.transform_point(camera_position);
-        
+
         // Look towards the portal exit
         let look_at = self.to_position + self.transform_vector(self.bounds.normal);
         let up = self.transform_vector(Vector3::new(0.0, 1.0, 0.0));
-        
+
         Matrix4::look_at_rh(transformed_position, look_at, up)
     }
-    
+
     /// Check if portal is active
     pub fn is_active(&self) -> bool {
         self.active
     }
-    
+
     /// Activate/deactivate portal
     pub fn set_active(&mut self, active: bool) {
         self.active = active;
     }
-    
+
     /// Check if portal is bidirectional
     pub fn is_bidirectional(&self) -> bool {
         self.bidirectional
     }
-    
+
     /// Create the reverse portal (for bidirectional connections)
     pub fn create_reverse(&self, id: PortalId) -> Portal {
-        let inverse_transform = self.transform.invert()
-            .unwrap_or(Matrix4::from_scale(1.0));
-        
+        let inverse_transform = self.transform.invert().unwrap_or(Matrix4::from_scale(1.0));
+
         Portal {
             id,
             from_chart: self.to_chart,
@@ -293,28 +286,44 @@ impl PortalRenderer {
             depth_fade: 0.1,
         }
     }
-    
+
     /// Generate portal edge geometry for rendering
     pub fn generate_edge_mesh(&self, portal: &Portal) -> Vec<Point3<f32>> {
         let mut vertices = Vec::new();
-        
+
         match portal.bounds.shape {
             PortalShape::Rectangular => {
                 let half_width = portal.bounds.width / 2.0;
                 let half_height = portal.bounds.height / 2.0;
                 let center = portal.bounds.center;
-                
+
                 // Generate rectangle corners
-                vertices.push(Point3::new(center.x - half_width, center.y - half_height, center.z));
-                vertices.push(Point3::new(center.x + half_width, center.y - half_height, center.z));
-                vertices.push(Point3::new(center.x + half_width, center.y + half_height, center.z));
-                vertices.push(Point3::new(center.x - half_width, center.y + half_height, center.z));
+                vertices.push(Point3::new(
+                    center.x - half_width,
+                    center.y - half_height,
+                    center.z,
+                ));
+                vertices.push(Point3::new(
+                    center.x + half_width,
+                    center.y - half_height,
+                    center.z,
+                ));
+                vertices.push(Point3::new(
+                    center.x + half_width,
+                    center.y + half_height,
+                    center.z,
+                ));
+                vertices.push(Point3::new(
+                    center.x - half_width,
+                    center.y + half_height,
+                    center.z,
+                ));
             }
             PortalShape::Circular => {
                 let center = portal.bounds.center;
                 let radius = portal.bounds.width / 2.0;
                 let segments = 32;
-                
+
                 for i in 0..segments {
                     let angle = (i as f32) * 2.0 * std::f32::consts::PI / segments as f32;
                     vertices.push(Point3::new(
@@ -329,7 +338,13 @@ impl PortalRenderer {
                 vertices.push(portal.bounds.center);
             }
         }
-        
+
         vertices
+    }
+}
+
+impl Default for PortalRenderer {
+    fn default() -> Self {
+        Self::new()
     }
 }

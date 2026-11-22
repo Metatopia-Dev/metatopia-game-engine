@@ -1,24 +1,24 @@
 //! Metric tensor and geometry definitions for curved spaces
 
-use cgmath::{Point3, Vector3, Matrix3, Matrix4, InnerSpace, SquareMatrix};
 use super::GeodesicPath;
+use cgmath::{InnerSpace, Matrix3, Matrix4, Point3, SquareMatrix, Vector3};
 
 /// Type of geometry for a space region
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GeometryType {
-    Euclidean,      // Flat space (zero curvature, R^3)
-    Spherical,      // Positive curvature (S^3)
-    Hyperbolic,     // Negative curvature (H^3 Poincaré ball)
-    Torus,          // Flat periodic 3-Torus quotient manifold (T^3 = R^3 / Z^3)
-    KleinBottle,    // Non-orientable parity-flipping quotient manifold (K^3)
-    Custom,         // User-defined metric
+    Euclidean,   // Flat space (zero curvature, R^3)
+    Spherical,   // Positive curvature (S^3)
+    Hyperbolic,  // Negative curvature (H^3 Poincaré ball)
+    Torus,       // Flat periodic 3-Torus quotient manifold (T^3 = R^3 / Z^3)
+    KleinBottle, // Non-orientable parity-flipping quotient manifold (K^3)
+    Custom,      // User-defined metric
 }
 
 /// Metric tensor at a point in space
 #[derive(Debug, Clone, Copy)]
 pub struct MetricTensor {
-    pub g: Matrix3<f32>,  // Metric tensor components
-    pub curvature: f32,   // Scalar curvature at this point
+    pub g: Matrix3<f32>, // Metric tensor components
+    pub curvature: f32,  // Scalar curvature at this point
 }
 
 impl MetricTensor {
@@ -29,35 +29,27 @@ impl MetricTensor {
             curvature: 0.0,
         }
     }
-    
+
     /// Create spherical metric
     pub fn spherical(radius: f32, theta: f32, _phi: f32) -> Self {
         let r2 = radius * radius;
         let sin_theta = theta.sin();
         let sin2_theta = (sin_theta * sin_theta).max(1e-4);
-        
+
         Self {
-            g: Matrix3::new(
-                1.0, 0.0, 0.0,
-                0.0, r2, 0.0,
-                0.0, 0.0, r2 * sin2_theta,
-            ),
+            g: Matrix3::new(1.0, 0.0, 0.0, 0.0, r2, 0.0, 0.0, 0.0, r2 * sin2_theta),
             curvature: 2.0 / r2,
         }
     }
-    
+
     /// Create 2D/cylindrical hyperbolic metric (Poincaré disk model)
     pub fn hyperbolic_poincare(x: f32, y: f32) -> Self {
         let r2 = x * x + y * y;
         let lambda = 2.0 / (1.0 - r2).max(0.01);
         let lambda2 = lambda * lambda;
-        
+
         Self {
-            g: Matrix3::new(
-                lambda2, 0.0, 0.0,
-                0.0, lambda2, 0.0,
-                0.0, 0.0, 1.0,
-            ),
+            g: Matrix3::new(lambda2, 0.0, 0.0, 0.0, lambda2, 0.0, 0.0, 0.0, 1.0),
             curvature: -1.0,
         }
     }
@@ -73,7 +65,7 @@ impl MetricTensor {
             curvature: -1.0,
         }
     }
-    
+
     /// Create 3D conformal metric (Poincaré ball for k < 0, stereographic sphere for k > 0)
     pub fn conformal_3d(p: Point3<f32>, curvature: f32) -> Self {
         let r2 = p.x * p.x + p.y * p.y + p.z * p.z;
@@ -92,13 +84,13 @@ impl MetricTensor {
         let gv = self.g * v;
         v.dot(gv).max(0.0).sqrt()
     }
-    
+
     /// Compute inner product of two vectors
     pub fn inner_product(&self, v1: Vector3<f32>, v2: Vector3<f32>) -> f32 {
         let gv2 = self.g * v2;
         v1.dot(gv2)
     }
-    
+
     /// Get Christoffel symbols for parallel transport
     pub fn christoffel_symbols(&self) -> ChristoffelSymbols {
         ChristoffelSymbols::from_metric(self)
@@ -112,7 +104,7 @@ impl MetricTensor {
 
 /// Christoffel symbols for computing geodesics and parallel transport
 pub struct ChristoffelSymbols {
-    pub gamma: [[[f32; 3]; 3]; 3],  // Γⁱⱼₖ
+    pub gamma: [[[f32; 3]; 3]; 3], // Γⁱⱼₖ
 }
 
 impl ChristoffelSymbols {
@@ -150,11 +142,7 @@ impl ChristoffelSymbols {
         };
         let denom = (1.0 + k * r2).max(0.04);
         let factor = (-2.0 * k) / denom;
-        let d_sigma = [
-            factor * coords[0],
-            factor * coords[1],
-            factor * coords[2],
-        ];
+        let d_sigma = [factor * coords[0], factor * coords[1], factor * coords[2]];
 
         for i in 0..3 {
             for j in 0..3 {
@@ -169,11 +157,11 @@ impl ChristoffelSymbols {
 
         Self { gamma }
     }
-    
+
     /// Apply Christoffel symbols to compute geodesic acceleration: aⁱ = -Γⁱⱼₖ vʲ vᵏ
     pub fn geodesic_acceleration(&self, _position: Vector3<f32>, velocity: Vector3<f32>) -> Vector3<f32> {
         let mut accel = Vector3::new(0.0, 0.0, 0.0);
-        
+
         for i in 0..3 {
             for j in 0..3 {
                 for k in 0..3 {
@@ -181,7 +169,7 @@ impl ChristoffelSymbols {
                 }
             }
         }
-        
+
         accel
     }
     /// Compute parallel transport differential: dVⁱ = -Γⁱⱼₖ Vʲ dxᵏ
@@ -249,14 +237,14 @@ impl Metric {
                 custom_fn: None,
             },
         };
-        
+
         Self {
             geometry,
             scale: 1.0,
             parameters,
         }
     }
-    
+
     /// Get metric tensor at a point
     pub fn tensor_at(&self, point: Point3<f32>) -> MetricTensor {
         match self.geometry {
@@ -265,14 +253,14 @@ impl Metric {
             }
             GeometryType::Spherical => {
                 // Convert to spherical coordinates (safe against r = 0)
-                let r = (point.x * point.x + point.y * point.y + point.z * point.z).sqrt().max(1e-5);
+                let r = (point.x * point.x + point.y * point.y + point.z * point.z)
+                    .sqrt()
+                    .max(1e-5);
                 let theta = (point.z / r).clamp(-1.0, 1.0).acos();
                 let phi = point.y.atan2(point.x);
                 MetricTensor::spherical(self.parameters.radius, theta, phi)
             }
-            GeometryType::Hyperbolic => {
-                MetricTensor::hyperbolic_poincare_3d(point)
-            }
+            GeometryType::Hyperbolic => MetricTensor::hyperbolic_poincare_3d(point),
             GeometryType::Custom => {
                 if let Some(custom_fn) = self.parameters.custom_fn {
                     custom_fn(point)
@@ -282,33 +270,23 @@ impl Metric {
             }
         }
     }
-    
+
     /// Compute distance between two points
     pub fn distance(&self, a: Point3<f32>, b: Point3<f32>) -> f32 {
         match self.geometry {
-            GeometryType::Euclidean => {
-                (b - a).magnitude()
-            }
+            GeometryType::Euclidean => (b - a).magnitude(),
             GeometryType::Spherical => {
                 // Great circle distance
                 let r = self.parameters.radius;
                 let a_norm = Vector3::new(a.x, a.y, a.z).normalize();
                 let b_norm = Vector3::new(b.x, b.y, b.z).normalize();
-                let cos_angle = a_norm.dot(b_norm).min(1.0).max(-1.0);
+                let cos_angle = a_norm.dot(b_norm).clamp(-1.0, 1.0);
                 r * cos_angle.acos()
             }
-            GeometryType::Hyperbolic => {
-                Self::poincare_distance_3d(a, b)
-            }
-            GeometryType::Torus => {
-                Self::torus_distance_3d(a, b, self.parameters.radius * 2.0)
-            }
-            GeometryType::KleinBottle => {
-                Self::klein_bottle_distance_3d(a, b, self.parameters.radius * 2.0)
-            }
-            GeometryType::Custom => {
-                (b - a).magnitude()
-            }
+            GeometryType::Hyperbolic => Self::poincare_distance_3d(a, b),
+            GeometryType::Torus => Self::torus_distance_3d(a, b, self.parameters.radius * 2.0),
+            GeometryType::KleinBottle => Self::klein_bottle_distance_3d(a, b, self.parameters.radius * 2.0),
+            GeometryType::Custom => (b - a).magnitude(),
         }
     }
 
@@ -405,7 +383,7 @@ impl Metric {
         let res = Self::mobius_add(ua, step, curvature_k);
         Point3::new(res.x, res.y, res.z)
     }
-    
+
     /// Parallel transport a vector along a path using analytical Christoffel symbols
     pub fn parallel_transport(&self, vector: Vector3<f32>, path: &GeodesicPath) -> Vector3<f32> {
         let orig_mag = vector.magnitude();
@@ -413,19 +391,19 @@ impl Metric {
             return vector;
         }
         let mut transported = vector;
-        
+
         // Integrate parallel transport equation dVⁱ = -Γⁱⱼₖ(x) Vʲ dxᵏ along the path
         for i in 1..path.points.len() {
             let p0 = path.points[i - 1];
             let p1 = path.points[i];
             let dx = p1 - p0;
-            
+
             let metric = self.tensor_at(p0);
             let symbols = metric.christoffel_symbols_at(p0);
             let dv = symbols.parallel_transport_delta(transported, dx);
-            transported = transported + dv;
+            transported += dv;
         }
-        
+
         let new_mag = transported.magnitude();
         if new_mag > 1e-6 {
             (transported / new_mag) * orig_mag
@@ -433,18 +411,18 @@ impl Metric {
             vector
         }
     }
-    
+
     /// Compute transport matrix for orientation
     pub fn compute_transport_matrix(&self, path: &GeodesicPath) -> Matrix4<f32> {
         // Build orthonormal frame and transport it
         let x = Vector3::new(1.0, 0.0, 0.0);
         let y = Vector3::new(0.0, 1.0, 0.0);
         let z = Vector3::new(0.0, 0.0, 1.0);
-        
+
         let tx = self.parallel_transport(x, path);
         let ty = self.parallel_transport(y, path);
         let tz = self.parallel_transport(z, path);
-        
+
         Matrix4::from_cols(
             tx.extend(0.0),
             ty.extend(0.0),

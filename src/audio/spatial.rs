@@ -4,8 +4,8 @@
 //! ear-azimuth stereo panning, Doppler frequency shift, and portal-aware
 //! acoustic propagation across manifold charts.
 
-use cgmath::{Point3, Vector3, InnerSpace};
-use crate::manifold::{Manifold, ChartId};
+use crate::manifold::{ChartId, Manifold};
+use cgmath::{InnerSpace, Point3, Vector3};
 
 /// Distance attenuation model
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,7 +64,10 @@ impl SpatialSoundSource {
             velocity: Vector3::new(0.0, 0.0, 0.0),
             base_volume: 1.0,
             base_pitch: 1.0,
-            attenuation: AttenuationModel::InverseSquare { ref_dist: 1.0, roll_off: 1.0 },
+            attenuation: AttenuationModel::InverseSquare {
+                ref_dist: 1.0,
+                roll_off: 1.0,
+            },
             chart,
             directional: None,
         }
@@ -107,21 +110,22 @@ impl SpatialAudioEngine {
         source: &SpatialSoundSource,
         manifold: Option<&Manifold>,
     ) -> SpatializedAudioSample {
-        let (eff_pos, extra_dist) = if source.chart == self.listener.chart || manifold.is_none() {
-            (source.pos, 0.0)
-        } else {
+        let (eff_pos, extra_dist) = if let (false, Some(m)) = (source.chart == self.listener.chart, manifold)
+        {
             // Sound in another chart -> find shortest portal path
-            let m = manifold.unwrap();
             let mut best_portal: Option<(Point3<f32>, f32)> = None;
 
             for portal in m.portals() {
-                if portal.target_chart() == source.chart && portal.source_chart() == self.listener.chart && portal.is_active() {
+                if portal.target_chart() == source.chart
+                    && portal.source_chart() == self.listener.chart
+                    && portal.is_active()
+                {
                     let transformed = portal.transform_point(source.pos);
                     let d_portal_to_source = (transformed - Point3::new(0.0, 0.0, 0.0)).magnitude();
                     let d_listener_to_portal = (self.listener.pos - Point3::new(0.0, 0.0, 0.0)).magnitude();
                     let total = d_portal_to_source + d_listener_to_portal;
 
-                    if best_portal.as_ref().map_or(true, |(_, d)| total < *d) {
+                    if best_portal.as_ref().is_none_or(|(_, d)| total < *d) {
                         best_portal = Some((transformed, total));
                     }
                 }
@@ -132,6 +136,8 @@ impl SpatialAudioEngine {
             } else {
                 (source.pos, 0.0)
             }
+        } else {
+            (source.pos, 0.0)
         };
 
         let delta = eff_pos - self.listener.pos;
@@ -151,9 +157,7 @@ impl SpatialAudioEngine {
             AttenuationModel::InverseSquare { ref_dist, roll_off } => {
                 ref_dist / (ref_dist + roll_off * (distance.max(ref_dist) - ref_dist))
             }
-            AttenuationModel::Exponential { decay_rate } => {
-                (-decay_rate * distance).exp()
-            }
+            AttenuationModel::Exponential { decay_rate } => (-decay_rate * distance).exp(),
         };
 
         let gain = (source.base_volume * att_gain).clamp(0.0, 1.0);
@@ -169,7 +173,11 @@ impl SpatialAudioEngine {
 
         // 2. Stereo Panning (Equal-Power Pan based on ear azimuth)
         let right_ear = self.listener.right();
-        let sound_dir = if distance > 0.0001 { delta / distance } else { self.listener.forward };
+        let sound_dir = if distance > 0.0001 {
+            delta / distance
+        } else {
+            self.listener.forward
+        };
         let pan = sound_dir.dot(right_ear); // -1.0 (full left) to +1.0 (full right)
 
         // Equal power panning curve

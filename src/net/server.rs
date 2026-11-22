@@ -3,11 +3,11 @@
 //! Manages client sessions, input processing, non-Euclidean chart tracking,
 //! tick-rate snapshot broadcasts, and automatic timeout disconnections.
 
-use std::collections::HashMap;
-use std::net::SocketAddr;
-use std::io;
-use super::protocol::{ClientMessage, ServerMessage, EntityState, ChannelType, PROTOCOL_VERSION};
+use super::protocol::{ChannelType, ClientMessage, EntityState, PROTOCOL_VERSION, ServerMessage};
 use super::transport::UdpTransport;
+use std::collections::HashMap;
+use std::io;
+use std::net::SocketAddr;
 
 /// Active client session on the server
 #[derive(Debug, Clone)]
@@ -54,7 +54,10 @@ impl NetServer {
         while let Ok(Some((packet, sender))) = self.transport.recv() {
             if let Ok(msg) = ClientMessage::decode(&packet.payload) {
                 match &msg {
-                    ClientMessage::Connect { name, protocol_version } => {
+                    ClientMessage::Connect {
+                        name,
+                        protocol_version,
+                    } => {
                         if *protocol_version == PROTOCOL_VERSION {
                             let client_id = self.next_client_id;
                             self.next_client_id += 1;
@@ -77,11 +80,20 @@ impl NetServer {
                                 assigned_id: client_id,
                                 tick_rate: self.tick_rate,
                             };
-                            let _ = self.transport.send(sender, ChannelType::Reliable, &welcome.encode());
+                            let _ = self
+                                .transport
+                                .send(sender, ChannelType::Reliable, &welcome.encode());
                             events.push((client_id, msg));
                         }
                     }
-                    ClientMessage::InputState { seq, yaw, pitch, pos, chart, .. } => {
+                    ClientMessage::InputState {
+                        seq,
+                        yaw,
+                        pitch,
+                        pos,
+                        chart,
+                        ..
+                    } => {
                         if let Some(client) = self.clients.get_mut(&sender) {
                             client.last_seen_ms = now_ms;
                             if *seq > client.last_input_seq {
@@ -101,7 +113,9 @@ impl NetServer {
                                 client_time_ms: *client_time_ms,
                                 server_time_ms: now_ms,
                             };
-                            let _ = self.transport.send(sender, ChannelType::Unreliable, &pong.encode());
+                            let _ = self
+                                .transport
+                                .send(sender, ChannelType::Unreliable, &pong.encode());
                         }
                     }
                     ClientMessage::Disconnect => {
@@ -134,7 +148,9 @@ impl NetServer {
 
         let encoded = snapshot.encode();
         for client in self.clients.values() {
-            let _ = self.transport.send(client.addr, ChannelType::Unreliable, &encoded);
+            let _ = self
+                .transport
+                .send(client.addr, ChannelType::Unreliable, &encoded);
         }
     }
 
@@ -148,13 +164,15 @@ impl NetServer {
 
     /// Remove clients that have timed out
     pub fn cleanup_timeouts(&mut self, now_ms: u64, timeout_ms: u64) {
-        self.clients.retain(|_, client| now_ms.saturating_sub(client.last_seen_ms) < timeout_ms);
+        self.clients
+            .retain(|_, client| now_ms.saturating_sub(client.last_seen_ms) < timeout_ms);
     }
 
     /// Authoritative server-side cross-portal geodesic weapon raycast:
     /// Traces a curved geodesic ray across up to `max_portal_bounces` portals (`ManifoldRaycaster::cast_geodesic_ray`),
     /// checks every segment against all other entities in the matching `ChartId`, applies `damage` to the closest
     /// hit entity, and broadcasts a hit event (`ServerMessage::Event`) to all connected clients.
+    #[allow(clippy::too_many_arguments)]
     pub fn resolve_cross_portal_shot(
         &mut self,
         manifold: &crate::manifold::Manifold,
@@ -207,7 +225,7 @@ impl NetServer {
                 let d2 = (e_pos - closest).magnitude2();
                 if d2 <= r2_thresh {
                     let hit_dist = accumulated_dist + seg.length * t;
-                    if best_target.map_or(true, |(_, bd, _)| hit_dist < bd) {
+                    if best_target.is_none_or(|(_, bd, _)| hit_dist < bd) {
                         best_target = Some((entity_id, hit_dist, closest));
                     }
                 }
@@ -278,7 +296,9 @@ mod tests {
             name: "Player1".into(),
             protocol_version: PROTOCOL_VERSION,
         };
-        client_transport.send(s_addr, ChannelType::Reliable, &connect_msg.encode()).unwrap();
+        client_transport
+            .send(s_addr, ChannelType::Reliable, &connect_msg.encode())
+            .unwrap();
 
         // Server polls
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -292,7 +312,10 @@ mod tests {
         if let Some((pkt, _)) = client_transport.recv().unwrap() {
             let welcome = ServerMessage::decode(&pkt.payload).unwrap();
             match welcome {
-                ServerMessage::Welcome { assigned_id, tick_rate } => {
+                ServerMessage::Welcome {
+                    assigned_id,
+                    tick_rate,
+                } => {
                     assert_eq!(assigned_id, 1);
                     assert_eq!(tick_rate, 60);
                 }

@@ -1,8 +1,8 @@
 //! Comprehensive integration tests for the metatopia game engine.
 
+use cgmath::{Point3, Vector3};
 use metatopia_engine::prelude::*;
 use metatopia_engine::*;
-use cgmath::{Point3, Vector3};
 
 // ─── Manifold ──────────────────────────────────────────────────────────────
 
@@ -68,9 +68,30 @@ mod manifold_tests {
         let h = m.add_chart(GeometryType::Hyperbolic);
         let s = m.add_chart(GeometryType::Spherical);
 
-        m.create_portal(ChartId(0), h, Point3::new(1.0, 0.0, 0.0), Point3::new(0.0, 0.0, 0.0), Mat4::from_scale(1.0)).unwrap();
-        m.create_portal(ChartId(0), s, Point3::new(-1.0, 0.0, 0.0), Point3::new(0.0, 0.0, 0.0), Mat4::from_scale(1.0)).unwrap();
-        m.create_portal(h, s, Point3::new(0.5, 0.0, 0.0), Point3::new(0.0, 0.0, 0.0), Mat4::from_scale(1.0)).unwrap();
+        m.create_portal(
+            ChartId(0),
+            h,
+            Point3::new(1.0, 0.0, 0.0),
+            Point3::new(0.0, 0.0, 0.0),
+            Mat4::from_scale(1.0),
+        )
+        .unwrap();
+        m.create_portal(
+            ChartId(0),
+            s,
+            Point3::new(-1.0, 0.0, 0.0),
+            Point3::new(0.0, 0.0, 0.0),
+            Mat4::from_scale(1.0),
+        )
+        .unwrap();
+        m.create_portal(
+            h,
+            s,
+            Point3::new(0.5, 0.0, 0.0),
+            Point3::new(0.0, 0.0, 0.0),
+            Mat4::from_scale(1.0),
+        )
+        .unwrap();
 
         let from_e = m.portals_from_chart(ChartId(0));
         assert_eq!(from_e.len(), 2, "Euclidean chart should have 2 outbound portals");
@@ -150,7 +171,10 @@ mod metric_tests {
         let a = Point3::new(0.0, 0.0, 0.0);
         let b = Point3::new(3.0, 4.0, 0.0);
         let dist = metric.distance(a, b);
-        assert!((dist - 5.0).abs() < 0.01, "3-4-5 triangle distance should be 5.0, got {dist}");
+        assert!(
+            (dist - 5.0).abs() < 0.01,
+            "3-4-5 triangle distance should be 5.0, got {dist}"
+        );
     }
 
     #[test]
@@ -193,10 +217,13 @@ mod ecs_tests {
     fn add_and_get_component() {
         let mut world = World::new();
         let e = world.create_entity();
-        world.add_component(e, Velocity {
-            linear: Vector3::new(1.0, 2.0, 3.0),
-            angular: Vector3::new(0.0, 0.0, 0.0),
-        });
+        world.add_component(
+            e,
+            Velocity {
+                linear: Vector3::new(1.0, 2.0, 3.0),
+                angular: Vector3::new(0.0, 0.0, 0.0),
+            },
+        );
 
         let vel = world.get_component::<Velocity>(e).expect("Velocity not found");
         assert!((vel.linear.x - 1.0).abs() < 1e-6);
@@ -207,10 +234,13 @@ mod ecs_tests {
     fn get_component_mut_modifies_in_place() {
         let mut world = World::new();
         let e = world.create_entity();
-        world.add_component(e, Velocity {
-            linear: Vector3::new(0.0, 0.0, 0.0),
-            angular: Vector3::new(0.0, 0.0, 0.0),
-        });
+        world.add_component(
+            e,
+            Velocity {
+                linear: Vector3::new(0.0, 0.0, 0.0),
+                angular: Vector3::new(0.0, 0.0, 0.0),
+            },
+        );
 
         if let Some(vel) = world.get_component_mut::<Velocity>(e) {
             vel.linear.x = 42.0;
@@ -227,14 +257,20 @@ mod ecs_tests {
         let e2 = world.create_entity();
         let _e3 = world.create_entity(); // no Velocity
 
-        world.add_component(e1, Velocity {
-            linear: Vector3::new(0.0, 0.0, 0.0),
-            angular: Vector3::new(0.0, 0.0, 0.0),
-        });
-        world.add_component(e2, Velocity {
-            linear: Vector3::new(0.0, 0.0, 0.0),
-            angular: Vector3::new(0.0, 0.0, 0.0),
-        });
+        world.add_component(
+            e1,
+            Velocity {
+                linear: Vector3::new(0.0, 0.0, 0.0),
+                angular: Vector3::new(0.0, 0.0, 0.0),
+            },
+        );
+        world.add_component(
+            e2,
+            Velocity {
+                linear: Vector3::new(0.0, 0.0, 0.0),
+                angular: Vector3::new(0.0, 0.0, 0.0),
+            },
+        );
 
         let results = world.query::<Velocity>();
         assert_eq!(results.len(), 2);
@@ -245,7 +281,7 @@ mod ecs_tests {
 
 mod math_tests {
     use super::*;
-    use metatopia_engine::math::{Interpolation, Ray, BoundingBox};
+    use metatopia_engine::math::{BoundingBox, Interpolation, Ray};
 
     #[test]
     fn lerp_at_boundaries() {
@@ -256,9 +292,18 @@ mod math_tests {
 
     #[test]
     fn smoothstep_at_boundaries() {
-        assert!((Interpolation::smoothstep(0.0, 1.0, -1.0)).abs() < 1e-6, "below edge0 → 0");
-        assert!((Interpolation::smoothstep(0.0, 1.0, 2.0) - 1.0).abs() < 1e-6, "above edge1 → 1");
-        assert!((Interpolation::smoothstep(0.0, 1.0, 0.5) - 0.5).abs() < 1e-6, "midpoint → 0.5");
+        assert!(
+            (Interpolation::smoothstep(0.0, 1.0, -1.0)).abs() < 1e-6,
+            "below edge0 → 0"
+        );
+        assert!(
+            (Interpolation::smoothstep(0.0, 1.0, 2.0) - 1.0).abs() < 1e-6,
+            "above edge1 → 1"
+        );
+        assert!(
+            (Interpolation::smoothstep(0.0, 1.0, 0.5) - 0.5).abs() < 1e-6,
+            "midpoint → 0.5"
+        );
     }
 
     #[test]
@@ -271,10 +316,7 @@ mod math_tests {
 
     #[test]
     fn bounding_box_contains() {
-        let bb = BoundingBox::new(
-            Point3::new(-1.0, -1.0, -1.0),
-            Point3::new(1.0, 1.0, 1.0),
-        );
+        let bb = BoundingBox::new(Point3::new(-1.0, -1.0, -1.0), Point3::new(1.0, 1.0, 1.0));
         assert!(bb.contains(Point3::new(0.0, 0.0, 0.0)));
         assert!(!bb.contains(Point3::new(2.0, 0.0, 0.0)));
     }
@@ -299,10 +341,7 @@ mod math_tests {
 
     #[test]
     fn ray_intersects_bounding_box() {
-        let bb = BoundingBox::new(
-            Point3::new(1.0, -1.0, -1.0),
-            Point3::new(3.0, 1.0, 1.0),
-        );
+        let bb = BoundingBox::new(Point3::new(1.0, -1.0, -1.0), Point3::new(3.0, 1.0, 1.0));
         let ray = Ray::new(Point3::new(0.0, 0.0, 0.0), Vector3::new(1.0, 0.0, 0.0));
         let hit = bb.intersects_ray(&ray);
         assert!(hit.is_some(), "Ray should hit the box");
@@ -311,10 +350,7 @@ mod math_tests {
 
     #[test]
     fn ray_misses_bounding_box() {
-        let bb = BoundingBox::new(
-            Point3::new(1.0, 2.0, 2.0),
-            Point3::new(3.0, 4.0, 4.0),
-        );
+        let bb = BoundingBox::new(Point3::new(1.0, 2.0, 2.0), Point3::new(3.0, 4.0, 4.0));
         let ray = Ray::new(Point3::new(0.0, 0.0, 0.0), Vector3::new(1.0, 0.0, 0.0));
         assert!(bb.intersects_ray(&ray).is_none(), "Ray should miss the box");
     }
@@ -429,7 +465,10 @@ mod time_tests {
         let mut ts = FixedTimestep::new(60.0);
         let _ = ts.update(0.025); // 25ms → 1 step of 16.67ms, remainder ~8.33ms
         let alpha = ts.alpha();
-        assert!(alpha > 0.0 && alpha < 1.0, "alpha should be in (0, 1) between steps");
+        assert!(
+            alpha > 0.0 && alpha < 1.0,
+            "alpha should be in (0, 1) between steps"
+        );
     }
 }
 
@@ -510,7 +549,10 @@ mod photonics_tests {
         sim.set_mode(ArchitectureMode::CpoHybrid);
         assert_eq!(sim.config.mode, ArchitectureMode::CpoHybrid);
         let cpo_bw = sim.metrics.active_bandwidth_tbps;
-        assert!(cpo_bw > elec_bw, "Optical CPO bandwidth must exceed electrical SerDes");
+        assert!(
+            cpo_bw > elec_bw,
+            "Optical CPO bandwidth must exceed electrical SerDes"
+        );
 
         // Scale WDM channels
         sim.adjust_wdm_channels(true); // 32 channels
@@ -525,9 +567,11 @@ mod photonics_tests {
 
     #[test]
     fn test_thermal_tuning_closed_loop_recovery() {
-        let mut config = PhotonicsConfig::default();
-        config.die_temperature_c = 85.0; // Hot die
-        config.auto_thermal_lock = true;
+        let config = PhotonicsConfig {
+            die_temperature_c: 85.0, // Hot die
+            auto_thermal_lock: true,
+            ..Default::default()
+        };
 
         let mut sim = PhotonicsSimulator::new(config);
         assert_eq!(sim.metrics.resonance_transmission_factor, 1.0);

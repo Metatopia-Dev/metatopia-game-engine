@@ -4,8 +4,8 @@
 //! Geodesic Domes, Heightmap Terrains, Planes, Rings, and 3D Arrows) ready for
 //! rendering or physics colliders.
 
-use std::f32::consts::PI;
 use crate::quickstart::GameVertex;
+use std::f32::consts::PI;
 
 /// Procedural 3D Mesh Generator
 pub struct ProceduralMesh;
@@ -26,7 +26,7 @@ impl ProceduralMesh {
             let norm = [theta.cos(), 0.0, theta.sin()];
 
             verts.push(GameVertex::colored([x, -h, z], norm, color));
-            verts.push(GameVertex::colored([x,  h, z], norm, color));
+            verts.push(GameVertex::colored([x, h, z], norm, color));
         }
 
         // Side indices
@@ -50,7 +50,7 @@ impl ProceduralMesh {
             let theta = 2.0 * PI * (i as f32) / (segs as f32);
             let x = theta.cos() * radius;
             let z = theta.sin() * radius;
-            verts.push(GameVertex::colored([x,  h, z], [0.0,  1.0, 0.0], color));
+            verts.push(GameVertex::colored([x, h, z], [0.0, 1.0, 0.0], color));
             verts.push(GameVertex::colored([x, -h, z], [0.0, -1.0, 0.0], color));
         }
 
@@ -112,7 +112,13 @@ impl ProceduralMesh {
     }
 
     /// Generate a 3D Capsule (Cylinder with hemispherical caps)
-    pub fn capsule(radius: f32, cylinder_height: f32, rings: u32, segments: u32, color: [f32; 3]) -> (Vec<GameVertex>, Vec<u32>) {
+    pub fn capsule(
+        radius: f32,
+        cylinder_height: f32,
+        rings: u32,
+        segments: u32,
+        color: [f32; 3],
+    ) -> (Vec<GameVertex>, Vec<u32>) {
         let segs = segments.max(4);
         let r_count = rings.max(2);
         let h = cylinder_height / 2.0;
@@ -155,9 +161,9 @@ impl ProceduralMesh {
 
         for j in 0..(total_rings - 1) {
             for i in 0..segs {
-                let a = (j * stride + i) as u32;
+                let a = j * stride + i;
                 let b = a + 1;
-                let c = a + stride as u32;
+                let c = a + stride;
                 let d = c + 1;
                 idxs.extend_from_slice(&[a, c, b, b, c, d]);
             }
@@ -167,7 +173,13 @@ impl ProceduralMesh {
     }
 
     /// Generate a 3D Torus (Donut) centered on the XZ plane
-    pub fn torus(major_radius: f32, minor_radius: f32, major_segments: u32, minor_segments: u32, color: [f32; 3]) -> (Vec<GameVertex>, Vec<u32>) {
+    pub fn torus(
+        major_radius: f32,
+        minor_radius: f32,
+        major_segments: u32,
+        minor_segments: u32,
+        color: [f32; 3],
+    ) -> (Vec<GameVertex>, Vec<u32>) {
         let maj_segs = major_segments.max(4);
         let min_segs = minor_segments.max(3);
 
@@ -209,7 +221,13 @@ impl ProceduralMesh {
     }
 
     /// Generate a Subdivided 3D Plane
-    pub fn plane(width: f32, depth: f32, sub_x: u32, sub_z: u32, color: [f32; 3]) -> (Vec<GameVertex>, Vec<u32>) {
+    pub fn plane(
+        width: f32,
+        depth: f32,
+        sub_x: u32,
+        sub_z: u32,
+        color: [f32; 3],
+    ) -> (Vec<GameVertex>, Vec<u32>) {
         let sx = sub_x.max(1);
         let sz = sub_z.max(1);
         let hw = width / 2.0;
@@ -271,8 +289,10 @@ impl ProceduralMesh {
                 let dy_dx = (height_fn(x + eps, z) - height_fn(x - eps, z)) / (2.0 * eps);
                 let dy_dz = (height_fn(x, z + eps) - height_fn(x, z - eps)) / (2.0 * eps);
                 let mut norm = [-dy_dx, 1.0, -dy_dz];
-                let len = (norm[0]*norm[0] + norm[1]*norm[1] + norm[2]*norm[2]).sqrt().max(0.001);
-                norm = [norm[0]/len, norm[1]/len, norm[2]/len];
+                let len = (norm[0] * norm[0] + norm[1] * norm[1] + norm[2] * norm[2])
+                    .sqrt()
+                    .max(0.001);
+                norm = [norm[0] / len, norm[1] / len, norm[2] / len];
 
                 verts.push(GameVertex::colored([x, y, z], norm, color));
             }
@@ -293,7 +313,12 @@ impl ProceduralMesh {
     }
 
     /// Generate a 3D Flat Ring / Disc with a hole in the middle
-    pub fn ring(inner_radius: f32, outer_radius: f32, segments: u32, color: [f32; 3]) -> (Vec<GameVertex>, Vec<u32>) {
+    pub fn ring(
+        inner_radius: f32,
+        outer_radius: f32,
+        segments: u32,
+        color: [f32; 3],
+    ) -> (Vec<GameVertex>, Vec<u32>) {
         let segs = segments.max(3);
         let mut verts = Vec::new();
         let mut idxs = Vec::new();
@@ -345,7 +370,10 @@ mod tests {
     #[test]
     fn test_terrain_heightmap() {
         let (verts, indices) = ProceduralMesh::heightmap_terrain(
-            20.0, 20.0, 10, 10,
+            20.0,
+            20.0,
+            10,
+            10,
             |x, z| (x * 0.5).sin() * (z * 0.5).cos(),
             [0.2, 0.8, 0.3],
         );

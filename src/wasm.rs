@@ -27,9 +27,9 @@ impl Default for WasmConfig {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WebXrSession {
     pub is_active: bool,
-    pub session_mode: String, // "immersive-vr" or "inline"
+    pub session_mode: String,    // "immersive-vr" or "inline"
     pub reference_space: String, // "local-floor"
-    pub target_frame_rate: f32, // 72Hz, 90Hz, or 120Hz on Quest 3S
+    pub target_frame_rate: f32,  // 72Hz, 90Hz, or 120Hz on Quest 3S
 }
 
 impl Default for WebXrSession {
@@ -78,7 +78,8 @@ impl WasmExportRunner {
 
     /// Generate an HTML5 bootstrap entrypoint shell for running Metatopia in browser
     pub fn generate_html_shell(title: &str, wasm_filename: &str) -> String {
-        format!(r#"<!DOCTYPE html>
+        format!(
+            r#"<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -118,7 +119,9 @@ impl WasmExportRunner {
         }};
     </script>
 </body>
-</html>"#, title, wasm_filename)
+</html>"#,
+            title, wasm_filename
+        )
     }
 
     /// Return the catalog of interactive WebGPU/WebGL2 showcase modules for the Metatopia Browser Hub
@@ -128,13 +131,15 @@ impl WasmExportRunner {
                 id: "non_euclidean_portal".into(),
                 title: "5-Scene Non-Euclidean & Klein Bottle Explorer".into(),
                 html_path: "non_euclidean_portal.html".into(),
-                manifold_summary: "H^3 Poincaré Ball, S^3 Hopf Fibration, K^3 Klein Bottle & T^3 Torus".into(),
+                manifold_summary: "H^3 Poincaré Ball, S^3 Hopf Fibration, K^3 Klein Bottle & T^3 Torus"
+                    .into(),
             },
             WasmShowcaseEntry {
                 id: "schwarzschild_wormhole".into(),
                 title: "Schwarzschild Black Hole & Morris-Thorne Wormhole Ray-Tracer".into(),
                 html_path: "hub.html#relativity".into(),
-                manifold_summary: "4D Lorentzian Null Geodesics, Photon Sphere (1.5 r_s), Doppler Accretion Disk".into(),
+                manifold_summary:
+                    "4D Lorentzian Null Geodesics, Photon Sphere (1.5 r_s), Doppler Accretion Disk".into(),
             },
             WasmShowcaseEntry {
                 id: "chrono_portal_puzzle".into(),
@@ -146,7 +151,8 @@ impl WasmExportRunner {
                 id: "silicon_photonics".into(),
                 title: "Silicon Photonics & Mach-Zehnder Interferometer Lab".into(),
                 html_path: "index.html".into(),
-                manifold_summary: "Coupled-Mode Theory Waveguides, Kerr Nonlinearity & Ring Resonators".into(),
+                manifold_summary: "Coupled-Mode Theory Waveguides, Kerr Nonlinearity & Ring Resonators"
+                    .into(),
             },
         ]
     }

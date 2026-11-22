@@ -3,9 +3,9 @@
 //! Provides configurable emitters, physical simulations (gravity, wind, drag, bounce),
 //! lifetime color/size curves, and dynamic mesh generation for GPU rendering.
 
-use cgmath::{InnerSpace, Vector3};
-use crate::quickstart::GameVertex;
 use crate::collision::CollisionWorld;
+use crate::quickstart::GameVertex;
+use cgmath::{InnerSpace, Vector3};
 
 /// 3D particle state
 #[derive(Debug, Clone)]
@@ -55,10 +55,21 @@ impl Default for Particle {
 #[derive(Debug, Clone)]
 pub enum EmitterShape {
     Point,
-    Sphere { radius: f32 },
-    Box { half_extents: [f32; 3] },
-    Cone { angle_rad: f32, direction: Vector3<f32>, radius: f32 },
-    Circle { radius: f32, normal: Vector3<f32> },
+    Sphere {
+        radius: f32,
+    },
+    Box {
+        half_extents: [f32; 3],
+    },
+    Cone {
+        angle_rad: f32,
+        direction: Vector3<f32>,
+        radius: f32,
+    },
+    Circle {
+        radius: f32,
+        normal: Vector3<f32>,
+    },
 }
 
 /// Configurable 3D particle emitter
@@ -145,10 +156,15 @@ impl ParticleEmitter {
                     self.next_rand_range(-1.0, 1.0),
                     self.next_rand_range(0.2, 1.0),
                     self.next_rand_range(-1.0, 1.0),
-                ).normalize();
+                )
+                .normalize();
                 (offset, dir)
             }
-            EmitterShape::Cone { angle_rad, direction, radius } => {
+            EmitterShape::Cone {
+                angle_rad,
+                direction,
+                radius,
+            } => {
                 let base_dir = direction.normalize();
                 let right = if base_dir.y.abs() < 0.99 {
                     base_dir.cross(Vector3::new(0.0, 1.0, 0.0)).normalize()
@@ -159,7 +175,8 @@ impl ParticleEmitter {
 
                 let theta = self.next_rand_range(0.0, std::f32::consts::PI * 2.0);
                 let phi = self.next_rand_range(0.0, angle_rad);
-                let dir = (base_dir * phi.cos() + (right * theta.cos() + up * theta.sin()) * phi.sin()).normalize();
+                let dir =
+                    (base_dir * phi.cos() + (right * theta.cos() + up * theta.sin()) * phi.sin()).normalize();
                 let offset = (right * theta.cos() + up * theta.sin()) * (radius * self.next_rand());
                 (offset, dir)
             }
@@ -174,7 +191,12 @@ impl ParticleEmitter {
                 let theta = self.next_rand_range(0.0, std::f32::consts::PI * 2.0);
                 let r = radius * self.next_rand().sqrt();
                 let offset = (right * theta.cos() + up * theta.sin()) * r;
-                let dir = (n + Vector3::new(self.next_rand_range(-0.2, 0.2), 0.0, self.next_rand_range(-0.2, 0.2))).normalize();
+                let dir = (n + Vector3::new(
+                    self.next_rand_range(-0.2, 0.2),
+                    0.0,
+                    self.next_rand_range(-0.2, 0.2),
+                ))
+                .normalize();
                 (offset, dir)
             }
         };
@@ -241,7 +263,9 @@ impl ParticleSystem {
     ) {
         let mut rng = (pos.x * 37.0 + pos.z * 13.0).abs() as u32 + 101;
         for _ in 0..count {
-            if self.particles.len() >= self.max_particles { break; }
+            if self.particles.len() >= self.max_particles {
+                break;
+            }
             rng = rng.wrapping_mul(1664525).wrapping_add(1013904223);
             let rx = ((rng >> 16) as f32 / 32768.0) - 1.0;
             rng = rng.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -257,7 +281,7 @@ impl ParticleSystem {
                 pos,
                 vel: dir * spd,
                 acc: Vector3::new(0.0, -9.81, 0.0),
-                rotation: rx * 3.14,
+                rotation: rx * std::f32::consts::PI,
                 angular_vel: ry * 4.0,
                 size_start: 0.25,
                 size_end: 0.02,
@@ -278,7 +302,9 @@ impl ParticleSystem {
     pub fn update(&mut self, dt: f32, collision: Option<&CollisionWorld>) {
         // 1. Update Emitters & Spawn
         for emitter in &mut self.emitters {
-            if !emitter.active { continue; }
+            if !emitter.active {
+                continue;
+            }
             emitter.emission_timer += dt;
             if !emitter.looping && emitter.duration > 0.0 && emitter.emission_timer >= emitter.duration {
                 emitter.active = false;
@@ -290,14 +316,18 @@ impl ParticleSystem {
             emitter.spawn_accumulator -= spawn_count as f32;
 
             for _ in 0..spawn_count {
-                if self.particles.len() >= self.max_particles { break; }
+                if self.particles.len() >= self.max_particles {
+                    break;
+                }
                 self.particles.push(emitter.spawn_particle());
             }
         }
 
         // 2. Update Active Particles
         for p in &mut self.particles {
-            if !p.alive { continue; }
+            if !p.alive {
+                continue;
+            }
             p.lifetime += dt;
             if p.lifetime >= p.max_life {
                 p.alive = false;
@@ -349,7 +379,9 @@ impl ParticleSystem {
         let mut indices = Vec::with_capacity(self.particles.len() * 24);
 
         for p in &self.particles {
-            if !p.alive || p.current_color[3] <= 0.01 { continue; }
+            if !p.alive || p.current_color[3] <= 0.01 {
+                continue;
+            }
             let s = p.current_size.max(0.01);
             let rgb = [p.current_color[0], p.current_color[1], p.current_color[2]];
             let alpha = p.current_color[3];
@@ -365,8 +397,14 @@ impl ParticleSystem {
             let pbr = [0.0, 0.1, alpha * 5.0, 0.0];
 
             let tris = [
-                (top, px, pz), (top, pz, nx), (top, nx, nz), (top, nz, px),
-                (bot, pz, px), (bot, nx, pz), (bot, nz, nx), (bot, px, nz),
+                (top, px, pz),
+                (top, pz, nx),
+                (top, nx, nz),
+                (top, nz, px),
+                (bot, pz, px),
+                (bot, nx, pz),
+                (bot, nz, nx),
+                (bot, px, nz),
             ];
 
             for (a, b, c) in tris {

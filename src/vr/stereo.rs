@@ -3,7 +3,7 @@
 //! Provides stereoscopic camera matrices for Meta Quest 3S / PCVR headsets,
 //! supporting Side-by-Side (SBS), Top-Bottom, and Anaglyph 3D rendering.
 
-use cgmath::{Point3, Vector3, Matrix4, Deg, perspective, InnerSpace};
+use cgmath::{Deg, InnerSpace, Matrix4, Point3, Vector3, perspective};
 
 /// Stereoscopic display mode
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,7 +80,8 @@ impl StereoCameraRig {
             self.yaw.cos() * self.pitch.cos(),
             self.pitch.sin(),
             self.yaw.sin() * self.pitch.cos(),
-        ).normalize()
+        )
+        .normalize()
     }
 
     /// Right direction vector perpendicular to the head forward orientation

@@ -1,0 +1,11 @@
+pub(crate) mod gpu_pipeline;
+pub(crate) mod math_utils;
+pub(crate) mod mesh_builder;
+pub(crate) mod mesh_primitives;
+pub(crate) mod runtime;
+pub(crate) mod simulation;
+pub(crate) mod state;
+pub(crate) mod types;
+pub(crate) mod ui_editor;
+pub(crate) mod ui_overlays;
+pub(crate) mod video_export;

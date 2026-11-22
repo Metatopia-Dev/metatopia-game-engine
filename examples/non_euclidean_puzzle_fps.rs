@@ -7,16 +7,16 @@
 //! - Chamber 4: Schwarzschild Black Hole & Morris-Thorne Wormhole (`SchwarzschildBlackHole` + `MorrisThorneWormhole`)
 //! - Chamber 5: Cross-Portal Sentinel Boss Arena (`NetServer::resolve_cross_portal_shot`)
 
-use metatopia_engine::quickstart::*;
+use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
 use metatopia_engine::geometry::ProceduralMesh;
-use metatopia_engine::manifold::{Manifold, ChartId, PortalShape, GeometryType};
-use metatopia_engine::manifold::metric::Metric;
 use metatopia_engine::manifold::ManifoldRaycaster;
-use metatopia_engine::relativity::{SchwarzschildBlackHole, MorrisThorneWormhole, WormholeState};
-use metatopia_engine::net::server::NetServer;
+use metatopia_engine::manifold::metric::Metric;
+use metatopia_engine::manifold::{ChartId, GeometryType, Manifold, PortalShape};
 use metatopia_engine::net::protocol::EntityState;
+use metatopia_engine::net::server::NetServer;
 use metatopia_engine::particles::ParticleSystem;
-use cgmath::{Point3, Vector3, Matrix4, InnerSpace, SquareMatrix};
+use metatopia_engine::quickstart::*;
+use metatopia_engine::relativity::{MorrisThorneWormhole, SchwarzschildBlackHole, WormholeState};
 
 const SHADER_SRC: &str = include_str!("../shaders/non_euclidean_puzzle.wgsl");
 
@@ -129,8 +129,21 @@ impl ChronoPortalGame {
                     self.laser_emitter_angle = 0.0;
                 }
                 let origin = Point3::new(0.0, 1.5, 0.0);
-                let dir = Vector3::new(self.laser_emitter_angle.sin(), 0.0, -self.laser_emitter_angle.cos()).normalize();
-                let trace = ManifoldRaycaster::cast_geodesic_ray(&self.manifold, origin, dir, ChartId(0), 16.0, 0.25, 4);
+                let dir = Vector3::new(
+                    self.laser_emitter_angle.sin(),
+                    0.0,
+                    -self.laser_emitter_angle.cos(),
+                )
+                .normalize();
+                let trace = ManifoldRaycaster::cast_geodesic_ray(
+                    &self.manifold,
+                    origin,
+                    dir,
+                    ChartId(0),
+                    16.0,
+                    0.25,
+                    4,
+                );
 
                 self.laser_ray_points.clear();
                 self.laser_ray_points.push(origin);
@@ -146,7 +159,8 @@ impl ChronoPortalGame {
                 if crossed {
                     self.laser_hit_receptor = true;
                     self.chambers_solved[0] = true;
-                    self.status_banner = "CHAMBER 1 SOLVED: GEODESIC LASER ROUTED ACROSS PORTAL TO CHART 1!".into();
+                    self.status_banner =
+                        "CHAMBER 1 SOLVED: GEODESIC LASER ROUTED ACROSS PORTAL TO CHART 1!".into();
                 }
             }
             2 => {
@@ -157,7 +171,8 @@ impl ChronoPortalGame {
                 }
                 if (self.player_scale - 2.0).abs() < 0.1 {
                     self.chambers_solved[1] = true;
-                    self.status_banner = "CHAMBER 2 SOLVED: MACRO-SCALE (2.0X) NON-EUCLIDEAN PORTAL TRAVERSED!".into();
+                    self.status_banner =
+                        "CHAMBER 2 SOLVED: MACRO-SCALE (2.0X) NON-EUCLIDEAN PORTAL TRAVERSED!".into();
                 }
             }
             3 => {
@@ -177,7 +192,8 @@ impl ChronoPortalGame {
                 }
                 if self.player_chirality == -1 {
                     self.chambers_solved[2] = true;
-                    self.status_banner = "CHAMBER 3 SOLVED: KLEIN BOTTLE K^3 HANDEDNESS INVERTED (CHIRALITY = -1)!".into();
+                    self.status_banner =
+                        "CHAMBER 3 SOLVED: KLEIN BOTTLE K^3 HANDEDNESS INVERTED (CHIRALITY = -1)!".into();
                 }
             }
             4 => {
@@ -225,7 +241,8 @@ impl ChronoPortalGame {
                 }
                 if self.sentinel_hp <= 0.0 {
                     self.chambers_solved[4] = true;
-                    self.status_banner = "CHAMBER 5 SOLVED: SENTINEL BOSS DEFEATED VIA CROSS-PORTAL GEODESIC SHOT!".into();
+                    self.status_banner =
+                        "CHAMBER 5 SOLVED: SENTINEL BOSS DEFEATED VIA CROSS-PORTAL GEODESIC SHOT!".into();
                 }
             }
             _ => {}
@@ -246,7 +263,16 @@ impl ChronoPortalGame {
     }
 }
 
-fn push_hud_rect(verts: &mut Vec<GameVertex>, indices: &mut Vec<u32>, min_x: f32, min_y: f32, max_x: f32, max_y: f32, color: [f32; 3], opacity: f32) {
+fn push_hud_rect(
+    verts: &mut Vec<GameVertex>,
+    indices: &mut Vec<u32>,
+    min_x: f32,
+    min_y: f32,
+    max_x: f32,
+    max_y: f32,
+    color: [f32; 3],
+    opacity: f32,
+) {
     let base = verts.len() as u32;
     let pbr = [0.0, 0.0, opacity, -1.0];
     let norm = [0.0, 0.0, 1.0];
@@ -281,18 +307,38 @@ impl GameApp for ChronoPortalGame {
         ctx.default_camera_movement();
 
         // Chamber Switching (Keys 1..5)
-        if ctx.key_pressed(VirtualKey::Digit1) { self.current_chamber = 1; }
-        if ctx.key_pressed(VirtualKey::Digit2) { self.current_chamber = 2; self.player_scale = 2.0; }
-        if ctx.key_pressed(VirtualKey::Digit3) { self.current_chamber = 3; self.player_chirality = -1; }
-        if ctx.key_pressed(VirtualKey::Digit4) { self.current_chamber = 4; }
-        if ctx.key_pressed(VirtualKey::Digit5) { self.current_chamber = 5; }
+        if ctx.key_pressed(VirtualKey::Digit1) {
+            self.current_chamber = 1;
+        }
+        if ctx.key_pressed(VirtualKey::Digit2) {
+            self.current_chamber = 2;
+            self.player_scale = 2.0;
+        }
+        if ctx.key_pressed(VirtualKey::Digit3) {
+            self.current_chamber = 3;
+            self.player_chirality = -1;
+        }
+        if ctx.key_pressed(VirtualKey::Digit4) {
+            self.current_chamber = 4;
+        }
+        if ctx.key_pressed(VirtualKey::Digit5) {
+            self.current_chamber = 5;
+        }
 
         // Interactive Laser Rotation (Q/E) or Fire Cross-Portal Shot (Left Mouse / Space)
-        if ctx.key_held(VirtualKey::KeyQ) { self.laser_emitter_angle -= 1.2 * ctx.dt; }
-        if ctx.key_held(VirtualKey::KeyE) { self.laser_emitter_angle += 1.2 * ctx.dt; }
+        if ctx.key_held(VirtualKey::KeyQ) {
+            self.laser_emitter_angle -= 1.2 * ctx.dt;
+        }
+        if ctx.key_held(VirtualKey::KeyE) {
+            self.laser_emitter_angle += 1.2 * ctx.dt;
+        }
 
         if ctx.mouse_pressed(winit::event::MouseButton::Left) || ctx.key_pressed(VirtualKey::Space) {
-            let origin = Point3::new(ctx.camera.position.x, ctx.camera.position.y, ctx.camera.position.z);
+            let origin = Point3::new(
+                ctx.camera.position.x,
+                ctx.camera.position.y,
+                ctx.camera.position.z,
+            );
             let hit = self.net_server.resolve_cross_portal_shot(
                 &self.manifold,
                 1,
@@ -350,9 +396,16 @@ impl GameApp for ChronoPortalGame {
         let (floor_v, floor_i) = ProceduralMesh::plane(60.0, 60.0, 24, 24, [0.10, 0.13, 0.18]);
         let f_base = verts.len() as u32;
         for v in floor_v {
-            verts.push(GameVertex::new(v.position, v.normal, v.color, [0.2, 0.6, 0.0, 1.0]));
+            verts.push(GameVertex::new(
+                v.position,
+                v.normal,
+                v.color,
+                [0.2, 0.6, 0.0, 1.0],
+            ));
         }
-        for idx in floor_i { indices.push(f_base + idx); }
+        for idx in floor_i {
+            indices.push(f_base + idx);
+        }
 
         // 2. Central Non-Euclidean Portal Ring (object_id = 2.0)
         let (tor_v, tor_i) = ProceduralMesh::torus(2.2, 0.22, 32, 16, [0.0, 0.95, 1.0]);
@@ -361,10 +414,18 @@ impl GameApp for ChronoPortalGame {
             let pos = [v.position[0], v.position[1] + 2.2, v.position[2] - 5.0];
             verts.push(GameVertex::new(pos, v.normal, v.color, [0.9, 0.1, 3.2, 2.0]));
         }
-        for idx in tor_i { indices.push(t_base + idx); }
+        for idx in tor_i {
+            indices.push(t_base + idx);
+        }
 
         // 3. Schwarzschild Black Hole Event Horizon + Relativistic Accretion Disk (object_id = 4.0)
-        let (bh_v, bh_i) = ProceduralMesh::capsule(self.black_hole.schwarzschild_radius * 0.85, 0.01, 12, 24, [0.02, 0.02, 0.03]);
+        let (bh_v, bh_i) = ProceduralMesh::capsule(
+            self.black_hole.schwarzschild_radius * 0.85,
+            0.01,
+            12,
+            24,
+            [0.02, 0.02, 0.03],
+        );
         let bh_base = verts.len() as u32;
         for v in bh_v {
             let pos = [
@@ -374,9 +435,17 @@ impl GameApp for ChronoPortalGame {
             ];
             verts.push(GameVertex::new(pos, v.normal, v.color, [0.0, 0.9, 0.0, 3.0]));
         }
-        for idx in bh_i { indices.push(bh_base + idx); }
+        for idx in bh_i {
+            indices.push(bh_base + idx);
+        }
 
-        let (disk_v, disk_i) = ProceduralMesh::torus(self.black_hole.isco_radius() * 0.65, 0.18, 36, 12, [1.0, 0.45, 0.1]);
+        let (disk_v, disk_i) = ProceduralMesh::torus(
+            self.black_hole.isco_radius() * 0.65,
+            0.18,
+            36,
+            12,
+            [1.0, 0.45, 0.1],
+        );
         let d_base = verts.len() as u32;
         for v in disk_v {
             let pos = [
@@ -386,7 +455,9 @@ impl GameApp for ChronoPortalGame {
             ];
             verts.push(GameVertex::new(pos, v.normal, v.color, [0.8, 0.15, 2.8, 4.0]));
         }
-        for idx in disk_i { indices.push(d_base + idx); }
+        for idx in disk_i {
+            indices.push(d_base + idx);
+        }
 
         // 4. Morris-Thorne Wormhole Mouths (Alpha & Omega)
         for &(mouth, col) in &[
@@ -396,10 +467,16 @@ impl GameApp for ChronoPortalGame {
             let (w_v, w_i) = ProceduralMesh::torus(self.wormhole.throat_radius, 0.14, 24, 12, col);
             let w_base = verts.len() as u32;
             for v in w_v {
-                let pos = [v.position[0] + mouth.x, v.position[1] + mouth.y, v.position[2] + mouth.z];
+                let pos = [
+                    v.position[0] + mouth.x,
+                    v.position[1] + mouth.y,
+                    v.position[2] + mouth.z,
+                ];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.8, 0.2, 2.5, 2.0]));
             }
-            for idx in w_i { indices.push(w_base + idx); }
+            for idx in w_i {
+                indices.push(w_base + idx);
+            }
         }
 
         // 5. Cross-Portal Sentinel Boss in Destination Chart
@@ -414,7 +491,9 @@ impl GameApp for ChronoPortalGame {
                 ];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.7, 0.2, 2.2, 5.0]));
             }
-            for idx in s_i { indices.push(s_base + idx); }
+            for idx in s_i {
+                indices.push(s_base + idx);
+            }
         }
 
         // 6. 5-Chamber Progression Indicators at Top of Screen (2D HUD)
@@ -432,8 +511,26 @@ impl GameApp for ChronoPortalGame {
         }
 
         // Crosshair
-        push_hud_rect(&mut verts, &mut indices, -0.012, -0.002, 0.012, 0.002, [0.0, 0.98, 1.0], 0.9);
-        push_hud_rect(&mut verts, &mut indices, -0.002, -0.018, 0.002, 0.018, [0.0, 0.98, 1.0], 0.9);
+        push_hud_rect(
+            &mut verts,
+            &mut indices,
+            -0.012,
+            -0.002,
+            0.012,
+            0.002,
+            [0.0, 0.98, 1.0],
+            0.9,
+        );
+        push_hud_rect(
+            &mut verts,
+            &mut indices,
+            -0.002,
+            -0.018,
+            0.002,
+            0.018,
+            [0.0, 0.98, 1.0],
+            0.9,
+        );
 
         (verts, indices)
     }
@@ -451,11 +548,27 @@ fn main() {
         println!("  CHRONO-PORTAL: 5-CHAMBER NON-EUCLIDEAN PUZZLE & FPS VERIFIED");
         println!("====================================================================");
         println!("  • Chamber 1 (Geodesic Laser Routing)        : SOLVED (Chart 0 -> 1)");
-        println!("  • Chamber 2 (Scale-Changing Portal 2.0x)    : SOLVED (Scale = {:.1}x)", game.player_scale);
-        println!("  • Chamber 3 (Klein Bottle K^3 Chirality)    : SOLVED (Chirality = {})", game.player_chirality);
-        println!("  • Chamber 4 (Schwarzschild & Wormhole)      : SOLVED (Chart = {:?}, l = {:.2})", active_chart, game.wormhole_state.l);
-        println!("  • Chamber 5 (Cross-Portal Sentinel Boss)    : SOLVED (Boss HP = {:.1})", game.sentinel_hp);
-        println!("  • Procedural Scene Geometry                 : {} verts / {} indices", verts.len(), indices.len());
+        println!(
+            "  • Chamber 2 (Scale-Changing Portal 2.0x)    : SOLVED (Scale = {:.1}x)",
+            game.player_scale
+        );
+        println!(
+            "  • Chamber 3 (Klein Bottle K^3 Chirality)    : SOLVED (Chirality = {})",
+            game.player_chirality
+        );
+        println!(
+            "  • Chamber 4 (Schwarzschild & Wormhole)      : SOLVED (Chart = {:?}, l = {:.2})",
+            active_chart, game.wormhole_state.l
+        );
+        println!(
+            "  • Chamber 5 (Cross-Portal Sentinel Boss)    : SOLVED (Boss HP = {:.1})",
+            game.sentinel_hp
+        );
+        println!(
+            "  • Procedural Scene Geometry                 : {} verts / {} indices",
+            verts.len(),
+            indices.len()
+        );
         println!("====================================================================");
         return;
     }

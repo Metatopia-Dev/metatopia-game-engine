@@ -22,20 +22,22 @@
 //!   - ESC             : Pause / Quit
 //!   - Enter           : Start game / Restart after Game Over
 
+use cgmath::{Deg, InnerSpace, Matrix4, Point3, Vector3, perspective};
+use metatopia_engine::audio::AudioEngine;
+use std::fs::File;
+use std::io::Write;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
-use std::io::Write;
-use std::fs::File;
-use std::path::PathBuf;
-use cgmath::{InnerSpace, Point3, Vector3, Matrix4, Deg, perspective};
+use wgpu::util::DeviceExt;
 use winit::{
-    event::{Event, WindowEvent as WinitWindowEvent, ElementState, DeviceEvent, MouseButton as WinitMouseButton},
-    keyboard::{KeyCode, PhysicalKey},
+    event::{
+        DeviceEvent, ElementState, Event, MouseButton as WinitMouseButton, WindowEvent as WinitWindowEvent,
+    },
     event_loop::{ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
     window::WindowBuilder as WinitWindowBuilder,
 };
-use wgpu::util::DeviceExt;
-use metatopia_engine::audio::AudioEngine;
 
 // ─── GPU Uniforms & Vertex ─────────────────────────────────────────────────
 
@@ -86,7 +88,13 @@ impl GameVertex {
     };
 
     fn new(pos: [f32; 3], norm: [f32; 3], color: [f32; 3], pbr: [f32; 4]) -> Self {
-        Self { position: pos, normal: norm, uv: [0.0, 0.0], color, pbr }
+        Self {
+            position: pos,
+            normal: norm,
+            uv: [0.0, 0.0],
+            color,
+            pbr,
+        }
     }
 }
 
@@ -97,7 +105,9 @@ fn generate_sound_effects() -> PathBuf {
     let _ = std::fs::create_dir_all(&sound_dir);
 
     fn write_wav(path: &PathBuf, samples: &[i16], sample_rate: u32) {
-        if path.exists() { return; }
+        if path.exists() {
+            return;
+        }
         if let Ok(mut file) = File::create(path) {
             let data_len = (samples.len() * 2) as u32;
             let file_len = 36 + data_len;
@@ -106,11 +116,11 @@ fn generate_sound_effects() -> PathBuf {
             let _ = file.write_all(b"WAVE");
             let _ = file.write_all(b"fmt ");
             let _ = file.write_all(&16u32.to_le_bytes()); // subchunk size
-            let _ = file.write_all(&1u16.to_le_bytes());  // PCM
-            let _ = file.write_all(&1u16.to_le_bytes());  // Mono
+            let _ = file.write_all(&1u16.to_le_bytes()); // PCM
+            let _ = file.write_all(&1u16.to_le_bytes()); // Mono
             let _ = file.write_all(&sample_rate.to_le_bytes());
             let _ = file.write_all(&(sample_rate * 2).to_le_bytes()); // Byte rate
-            let _ = file.write_all(&2u16.to_le_bytes());  // Block align
+            let _ = file.write_all(&2u16.to_le_bytes()); // Block align
             let _ = file.write_all(&16u16.to_le_bytes()); // Bits per sample
             let _ = file.write_all(b"data");
             let _ = file.write_all(&data_len.to_le_bytes());
@@ -165,7 +175,8 @@ fn generate_sound_effects() -> PathBuf {
             let freq = 1600.0 * (1.0 - t / dur).powf(3.0) + 120.0;
             let env = (1.0 - t / dur).powf(1.2);
             let s = ((t * freq * 2.0 * std::f32::consts::PI).sin()
-                   + (t * (freq * 1.5) * 2.0 * std::f32::consts::PI).sin() * 0.5) * env;
+                + (t * (freq * 1.5) * 2.0 * std::f32::consts::PI).sin() * 0.5)
+                * env;
             samples.push((s * 26000.0) as i16);
         }
         write_wav(&sound_dir.join("railgun.wav"), &samples, sr);
@@ -240,7 +251,13 @@ fn generate_sound_effects() -> PathBuf {
         let mut samples = Vec::with_capacity(n);
         for i in 0..n {
             let t = i as f32 / sr as f32;
-            let freq = if t < 0.08 { 523.25 } else if t < 0.16 { 659.25 } else { 783.99 };
+            let freq = if t < 0.08 {
+                523.25
+            } else if t < 0.16 {
+                659.25
+            } else {
+                783.99
+            };
             let env = (1.0 - (t / dur)).powf(1.2);
             let s = (t * freq * 2.0 * std::f32::consts::PI).sin() * env;
             samples.push((s * 20000.0) as i16);
@@ -303,10 +320,10 @@ struct Weapon {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum EnemyType {
-    Drone,   // Fast flying prism, swarms player
-    Tank,    // Heavy armored cube, charges and soaks hits
-    Sniper,  // Stationary teleporting turret, laser beam
-    Boss,    // Quantum Hex-Core
+    Drone,  // Fast flying prism, swarms player
+    Tank,   // Heavy armored cube, charges and soaks hits
+    Sniper, // Stationary teleporting turret, laser beam
+    Boss,   // Quantum Hex-Core
 }
 
 struct Enemy {
@@ -365,8 +382,10 @@ struct Pillar {
 
 impl Pillar {
     fn contains(&self, p: Vector3<f32>, radius: f32) -> bool {
-        p.x >= self.min.x - radius && p.x <= self.max.x + radius &&
-        p.z >= self.min.z - radius && p.z <= self.max.z + radius
+        p.x >= self.min.x - radius
+            && p.x <= self.max.x + radius
+            && p.z >= self.min.z - radius
+            && p.z <= self.max.z + radius
     }
 }
 
@@ -379,27 +398,88 @@ struct CyberMeshBuilder {
 
 impl CyberMeshBuilder {
     fn new() -> Self {
-        Self { verts: Vec::new(), indices: Vec::new() }
+        Self {
+            verts: Vec::new(),
+            indices: Vec::new(),
+        }
     }
 
-    fn add_quad(&mut self, p0: [f32;3], p1: [f32;3], p2: [f32;3], p3: [f32;3], norm: [f32;3], col: [f32;3], pbr: [f32;4]) {
+    fn add_quad(
+        &mut self,
+        p0: [f32; 3],
+        p1: [f32; 3],
+        p2: [f32; 3],
+        p3: [f32; 3],
+        norm: [f32; 3],
+        col: [f32; 3],
+        pbr: [f32; 4],
+    ) {
         let base = self.verts.len() as u32;
         self.verts.push(GameVertex::new(p0, norm, col, pbr));
         self.verts.push(GameVertex::new(p1, norm, col, pbr));
         self.verts.push(GameVertex::new(p2, norm, col, pbr));
         self.verts.push(GameVertex::new(p3, norm, col, pbr));
-        self.indices.extend_from_slice(&[base, base+1, base+2, base, base+2, base+3]);
+        self.indices
+            .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
 
-    fn add_box(&mut self, min: [f32;3], max: [f32;3], col: [f32;3], pbr: [f32;4]) {
+    fn add_box(&mut self, min: [f32; 3], max: [f32; 3], col: [f32; 3], pbr: [f32; 4]) {
         let (x0, y0, z0) = (min[0], min[1], min[2]);
         let (x1, y1, z1) = (max[0], max[1], max[2]);
-        self.add_quad([x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0], [0.0,0.0,-1.0], col, pbr); // Front
-        self.add_quad([x1,y0,z1],[x0,y0,z1],[x0,y1,z1],[x1,y1,z1], [0.0,0.0, 1.0], col, pbr); // Back
-        self.add_quad([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1], [0.0,1.0, 0.0], col, pbr); // Top
-        self.add_quad([x0,y0,z1],[x1,y0,z1],[x1,y0,z0],[x0,y0,z0], [0.0,-1.0,0.0], col, pbr); // Bottom
-        self.add_quad([x0,y0,z1],[x0,y0,z0],[x0,y1,z0],[x0,y1,z1], [-1.0,0.0,0.0], col, pbr); // Left
-        self.add_quad([x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0], [ 1.0,0.0,0.0], col, pbr); // Right
+        self.add_quad(
+            [x0, y0, z0],
+            [x1, y0, z0],
+            [x1, y1, z0],
+            [x0, y1, z0],
+            [0.0, 0.0, -1.0],
+            col,
+            pbr,
+        ); // Front
+        self.add_quad(
+            [x1, y0, z1],
+            [x0, y0, z1],
+            [x0, y1, z1],
+            [x1, y1, z1],
+            [0.0, 0.0, 1.0],
+            col,
+            pbr,
+        ); // Back
+        self.add_quad(
+            [x0, y1, z0],
+            [x1, y1, z0],
+            [x1, y1, z1],
+            [x0, y1, z1],
+            [0.0, 1.0, 0.0],
+            col,
+            pbr,
+        ); // Top
+        self.add_quad(
+            [x0, y0, z1],
+            [x1, y0, z1],
+            [x1, y0, z0],
+            [x0, y0, z0],
+            [0.0, -1.0, 0.0],
+            col,
+            pbr,
+        ); // Bottom
+        self.add_quad(
+            [x0, y0, z1],
+            [x0, y0, z0],
+            [x0, y1, z0],
+            [x0, y1, z1],
+            [-1.0, 0.0, 0.0],
+            col,
+            pbr,
+        ); // Left
+        self.add_quad(
+            [x1, y0, z0],
+            [x1, y0, z1],
+            [x1, y1, z1],
+            [x1, y1, z0],
+            [1.0, 0.0, 0.0],
+            col,
+            pbr,
+        ); // Right
     }
 
     fn add_octahedron(&mut self, center: Vector3<f32>, size: f32, col: [f32; 3], pbr: [f32; 4]) {
@@ -411,8 +491,14 @@ impl CyberMeshBuilder {
         let nz = [center.x, center.y, center.z - size];
 
         let tris = [
-            (top, px, pz), (top, pz, nx), (top, nx, nz), (top, nz, px),
-            (bot, pz, px), (bot, nx, pz), (bot, nz, nx), (bot, px, nz),
+            (top, px, pz),
+            (top, pz, nx),
+            (top, nx, nz),
+            (top, nz, px),
+            (bot, pz, px),
+            (bot, nx, pz),
+            (bot, nz, nx),
+            (bot, px, nz),
         ];
         for (a, b, c) in tris {
             let base = self.verts.len() as u32;
@@ -420,7 +506,7 @@ impl CyberMeshBuilder {
             self.verts.push(GameVertex::new(a, norm, col, pbr));
             self.verts.push(GameVertex::new(b, norm, col, pbr));
             self.verts.push(GameVertex::new(c, norm, col, pbr));
-            self.indices.extend_from_slice(&[base, base+1, base+2]);
+            self.indices.extend_from_slice(&[base, base + 1, base + 2]);
         }
     }
 
@@ -532,7 +618,8 @@ impl Player {
             self.yaw.cos() * self.pitch.cos(),
             self.pitch.sin(),
             self.yaw.sin() * self.pitch.cos(),
-        ).normalize()
+        )
+        .normalize()
     }
 
     fn right(&self) -> Vector3<f32> {
@@ -595,12 +682,27 @@ impl CyberShockGame {
 
         // Cover Pillars
         let pillars = vec![
-            Pillar { min: Vector3::new(-9.0, 0.0, -9.0), max: Vector3::new(-6.0, 5.0, -6.0) },
-            Pillar { min: Vector3::new(6.0, 0.0, -9.0), max: Vector3::new(9.0, 5.0, -6.0) },
-            Pillar { min: Vector3::new(-9.0, 0.0, 6.0), max: Vector3::new(-6.0, 5.0, 9.0) },
-            Pillar { min: Vector3::new(6.0, 0.0, 6.0), max: Vector3::new(9.0, 5.0, 9.0) },
+            Pillar {
+                min: Vector3::new(-9.0, 0.0, -9.0),
+                max: Vector3::new(-6.0, 5.0, -6.0),
+            },
+            Pillar {
+                min: Vector3::new(6.0, 0.0, -9.0),
+                max: Vector3::new(9.0, 5.0, -6.0),
+            },
+            Pillar {
+                min: Vector3::new(-9.0, 0.0, 6.0),
+                max: Vector3::new(-6.0, 5.0, 9.0),
+            },
+            Pillar {
+                min: Vector3::new(6.0, 0.0, 6.0),
+                max: Vector3::new(9.0, 5.0, 9.0),
+            },
             // Central low barricades
-            Pillar { min: Vector3::new(-2.0, 0.0, -2.0), max: Vector3::new(2.0, 1.8, 2.0) },
+            Pillar {
+                min: Vector3::new(-2.0, 0.0, -2.0),
+                max: Vector3::new(2.0, 1.8, 2.0),
+            },
         ];
 
         Self {
@@ -639,7 +741,11 @@ impl CyberShockGame {
         // Spawn Drones
         for i in 0..drone_count {
             let angle = (i as f32 / drone_count as f32) * std::f32::consts::PI * 2.0;
-            let pos = Vector3::new(angle.cos() * arena_radius, 2.2 + (i % 3) as f32 * 0.8, angle.sin() * arena_radius);
+            let pos = Vector3::new(
+                angle.cos() * arena_radius,
+                2.2 + (i % 3) as f32 * 0.8,
+                angle.sin() * arena_radius,
+            );
             self.enemies.push(Enemy {
                 pos,
                 vel: Vector3::new(0.0, 0.0, 0.0),
@@ -869,10 +975,18 @@ impl CyberShockGame {
         let right = self.player.right();
 
         let mut move_dir = Vector3::new(0.0, 0.0, 0.0);
-        if self.keys_held.contains(&KeyCode::KeyW) { move_dir += flat_fwd; }
-        if self.keys_held.contains(&KeyCode::KeyS) { move_dir -= flat_fwd; }
-        if self.keys_held.contains(&KeyCode::KeyD) { move_dir += right; }
-        if self.keys_held.contains(&KeyCode::KeyA) { move_dir -= right; }
+        if self.keys_held.contains(&KeyCode::KeyW) {
+            move_dir += flat_fwd;
+        }
+        if self.keys_held.contains(&KeyCode::KeyS) {
+            move_dir -= flat_fwd;
+        }
+        if self.keys_held.contains(&KeyCode::KeyD) {
+            move_dir += right;
+        }
+        if self.keys_held.contains(&KeyCode::KeyA) {
+            move_dir -= right;
+        }
 
         if move_dir.magnitude2() > 0.001 {
             move_dir = move_dir.normalize();
@@ -934,13 +1048,27 @@ impl CyberShockGame {
                 self.player.weapons[idx].current_ammo = self.player.weapons[idx].mag_size;
             }
         }
-        if self.player.dash_cooldown_timer > 0.0 { self.player.dash_cooldown_timer -= dt; }
-        if self.player.dash_active_timer > 0.0 { self.player.dash_active_timer -= dt; }
-        if self.player.hitmarker_timer > 0.0 { self.player.hitmarker_timer -= dt * 4.0; }
-        if self.player.dmg_flash_timer > 0.0 { self.player.dmg_flash_timer -= dt * 3.0; }
-        if self.player.overcharge_timer > 0.0 { self.player.overcharge_timer -= dt; }
-        if self.muzzle_flash_timer > 0.0 { self.muzzle_flash_timer -= dt * 8.0; }
-        if self.screen_shake > 0.0 { self.screen_shake -= dt * 4.0; }
+        if self.player.dash_cooldown_timer > 0.0 {
+            self.player.dash_cooldown_timer -= dt;
+        }
+        if self.player.dash_active_timer > 0.0 {
+            self.player.dash_active_timer -= dt;
+        }
+        if self.player.hitmarker_timer > 0.0 {
+            self.player.hitmarker_timer -= dt * 4.0;
+        }
+        if self.player.dmg_flash_timer > 0.0 {
+            self.player.dmg_flash_timer -= dt * 3.0;
+        }
+        if self.player.overcharge_timer > 0.0 {
+            self.player.overcharge_timer -= dt;
+        }
+        if self.muzzle_flash_timer > 0.0 {
+            self.muzzle_flash_timer -= dt * 8.0;
+        }
+        if self.screen_shake > 0.0 {
+            self.screen_shake -= dt * 4.0;
+        }
 
         // Combo decay
         if self.player.combo_timer > 0.0 {
@@ -955,8 +1083,12 @@ impl CyberShockGame {
         let mut enemy_projectiles = Vec::new();
 
         for e in &mut self.enemies {
-            if !e.active { continue; }
-            if e.hit_flash > 0.0 { e.hit_flash -= dt * 4.0; }
+            if !e.active {
+                continue;
+            }
+            if e.hit_flash > 0.0 {
+                e.hit_flash -= dt * 4.0;
+            }
 
             let to_player = player_pos - e.pos;
             let dist = to_player.magnitude();
@@ -965,11 +1097,12 @@ impl CyberShockGame {
                 EnemyType::Drone => {
                     // Circle and swoop towards player
                     e.orbit_angle += dt * 1.5;
-                    let target_pos = player_pos + Vector3::new(
-                        e.orbit_angle.cos() * 7.0,
-                        1.5 + (e.orbit_angle * 2.0).sin() * 0.8,
-                        e.orbit_angle.sin() * 7.0
-                    );
+                    let target_pos = player_pos
+                        + Vector3::new(
+                            e.orbit_angle.cos() * 7.0,
+                            1.5 + (e.orbit_angle * 2.0).sin() * 0.8,
+                            e.orbit_angle.sin() * 7.0,
+                        );
                     let move_vec = target_pos - e.pos;
                     e.pos += move_vec * (dt * 3.0).min(1.0);
 
@@ -1019,7 +1152,8 @@ impl CyberShockGame {
                 EnemyType::Boss => {
                     // Boss moves smoothly and shoots spiral barrages
                     e.orbit_angle += dt * 0.8;
-                    let target_pos = Vector3::new(e.orbit_angle.cos() * 12.0, 4.0, e.orbit_angle.sin() * 12.0);
+                    let target_pos =
+                        Vector3::new(e.orbit_angle.cos() * 12.0, 4.0, e.orbit_angle.sin() * 12.0);
                     e.pos += (target_pos - e.pos) * dt * 1.2;
 
                     if time - e.last_attack > e.attack_cooldown {
@@ -1051,7 +1185,9 @@ impl CyberShockGame {
 
         for p in &mut self.projectiles {
             p.lifetime -= dt;
-            if p.lifetime <= 0.0 { continue; }
+            if p.lifetime <= 0.0 {
+                continue;
+            }
 
             let next_pos = p.pos + p.vel * dt;
 
@@ -1081,7 +1217,9 @@ impl CyberShockGame {
             } else {
                 // Hit Enemies
                 for e in &mut self.enemies {
-                    if !e.active { continue; }
+                    if !e.active {
+                        continue;
+                    }
                     let enemy_hit_radius = match e.enemy_type {
                         EnemyType::Drone => 0.7,
                         EnemyType::Tank => 1.2,
@@ -1146,7 +1284,9 @@ impl CyberShockGame {
         // ── 4. Update Powerups ────────────────────────────────────────────
         let mut pw_particles = Vec::new();
         for pw in &mut self.powerups {
-            if !pw.active { continue; }
+            if !pw.active {
+                continue;
+            }
             let dist = (self.player.pos - pw.pos).magnitude();
             if dist < 1.4 {
                 pw.active = false;
@@ -1195,7 +1335,10 @@ impl CyberShockGame {
         if self.player.hp <= 0.0 {
             self.state = GameState::GameOver;
             println!("\n💀 ═══ CRITICAL FAILURE: SYSTEM COMPROMISED ═══ 💀");
-            println!("Final Score: {} | Reached Wave: {}", self.player.score, self.current_wave);
+            println!(
+                "Final Score: {} | Reached Wave: {}",
+                self.player.score, self.current_wave
+            );
             println!("Press ENTER to Reboot, ESC to Quit.");
         } else if self.enemies.iter().all(|e| !e.active) && self.state == GameState::Playing {
             self.state = GameState::WaveClear;
@@ -1211,31 +1354,74 @@ impl CyberShockGame {
 
         // ── A. Arena Floor (40x40) ────────────────────────────────────────
         builder.add_quad(
-            [-22.0, 0.0, -22.0], [ 22.0, 0.0, -22.0],
-            [ 22.0, 0.0,  22.0], [-22.0, 0.0,  22.0],
-            [0.0, 1.0, 0.0], [0.02, 0.05, 0.08], [0.9, 0.2, 0.0, 1.0] // pbr.w=1 (floor)
+            [-22.0, 0.0, -22.0],
+            [22.0, 0.0, -22.0],
+            [22.0, 0.0, 22.0],
+            [-22.0, 0.0, 22.0],
+            [0.0, 1.0, 0.0],
+            [0.02, 0.05, 0.08],
+            [0.9, 0.2, 0.0, 1.0], // pbr.w=1 (floor)
         );
 
         // ── B. Boundary Walls & Glowing Trims ──────────────────────────────
         let wall_h = 6.0;
         let w_bound = 21.0;
         // North Wall
-        builder.add_quad([-w_bound, 0.0, -w_bound], [w_bound, 0.0, -w_bound], [w_bound, wall_h, -w_bound], [-w_bound, wall_h, -w_bound], [0.0,0.0,1.0], [0.1,0.1,0.2], [0.8,0.3,0.0,2.0]);
+        builder.add_quad(
+            [-w_bound, 0.0, -w_bound],
+            [w_bound, 0.0, -w_bound],
+            [w_bound, wall_h, -w_bound],
+            [-w_bound, wall_h, -w_bound],
+            [0.0, 0.0, 1.0],
+            [0.1, 0.1, 0.2],
+            [0.8, 0.3, 0.0, 2.0],
+        );
         // South Wall
-        builder.add_quad([w_bound, 0.0, w_bound], [-w_bound, 0.0, w_bound], [-w_bound, wall_h, w_bound], [w_bound, wall_h, w_bound], [0.0,0.0,-1.0], [0.1,0.1,0.2], [0.8,0.3,0.0,2.0]);
+        builder.add_quad(
+            [w_bound, 0.0, w_bound],
+            [-w_bound, 0.0, w_bound],
+            [-w_bound, wall_h, w_bound],
+            [w_bound, wall_h, w_bound],
+            [0.0, 0.0, -1.0],
+            [0.1, 0.1, 0.2],
+            [0.8, 0.3, 0.0, 2.0],
+        );
         // West Wall
-        builder.add_quad([-w_bound, 0.0, w_bound], [-w_bound, 0.0, -w_bound], [-w_bound, wall_h, -w_bound], [-w_bound, wall_h, w_bound], [1.0,0.0,0.0], [0.1,0.1,0.2], [0.8,0.3,0.0,2.0]);
+        builder.add_quad(
+            [-w_bound, 0.0, w_bound],
+            [-w_bound, 0.0, -w_bound],
+            [-w_bound, wall_h, -w_bound],
+            [-w_bound, wall_h, w_bound],
+            [1.0, 0.0, 0.0],
+            [0.1, 0.1, 0.2],
+            [0.8, 0.3, 0.0, 2.0],
+        );
         // East Wall
-        builder.add_quad([w_bound, 0.0, -w_bound], [w_bound, 0.0, w_bound], [w_bound, wall_h, w_bound], [w_bound, wall_h, -w_bound], [-1.0,0.0,0.0], [0.1,0.1,0.2], [0.8,0.3,0.0,2.0]);
+        builder.add_quad(
+            [w_bound, 0.0, -w_bound],
+            [w_bound, 0.0, w_bound],
+            [w_bound, wall_h, w_bound],
+            [w_bound, wall_h, -w_bound],
+            [-1.0, 0.0, 0.0],
+            [0.1, 0.1, 0.2],
+            [0.8, 0.3, 0.0, 2.0],
+        );
 
         // ── C. Cover Pillars ──────────────────────────────────────────────
         for p in &self.pillars {
-            builder.add_box([p.min.x, p.min.y, p.min.z], [p.max.x, p.max.y, p.max.z], [0.15, 0.2, 0.3], [0.7, 0.3, 0.0, 2.0]);
+            builder.add_box(
+                [p.min.x, p.min.y, p.min.z],
+                [p.max.x, p.max.y, p.max.z],
+                [0.15, 0.2, 0.3],
+                [0.7, 0.3, 0.0, 2.0],
+            );
         }
 
         // ── D. Enemies ────────────────────────────────────────────────────
         for e in &self.enemies {
-            if !e.active { continue; }
+            if !e.active {
+                continue;
+            }
             let flash = e.hit_flash;
             let base_col = match e.enemy_type {
                 EnemyType::Drone => [1.0, 0.2, 0.3],
@@ -1258,11 +1444,17 @@ impl CyberShockGame {
                     builder.add_box(
                         [e.pos.x - s, e.pos.y - s, e.pos.z - s],
                         [e.pos.x + s, e.pos.y + s, e.pos.z + s],
-                        col, [0.9, 0.1, 0.8, 3.0]
+                        col,
+                        [0.9, 0.1, 0.8, 3.0],
                     );
                 }
                 EnemyType::Sniper => {
-                    builder.add_octahedron(e.pos + Vector3::new(0.0, 0.5, 0.0), 0.7, col, [0.9, 0.1, 2.5, 3.0]);
+                    builder.add_octahedron(
+                        e.pos + Vector3::new(0.0, 0.5, 0.0),
+                        0.7,
+                        col,
+                        [0.9, 0.1, 2.5, 3.0],
+                    );
                 }
                 EnemyType::Boss => {
                     // Massive central octahedron + orbiting shield blocks
@@ -1270,11 +1462,13 @@ impl CyberShockGame {
                     let rot = time * 2.0;
                     for i in 0..4 {
                         let a = rot + (i as f32) * std::f32::consts::PI * 0.5;
-                        let sat_pos = e.pos + Vector3::new(a.cos() * 3.5, (a * 3.0).sin() * 0.8, a.sin() * 3.5);
+                        let sat_pos =
+                            e.pos + Vector3::new(a.cos() * 3.5, (a * 3.0).sin() * 0.8, a.sin() * 3.5);
                         builder.add_box(
                             [sat_pos.x - 0.4, sat_pos.y - 0.4, sat_pos.z - 0.4],
                             [sat_pos.x + 0.4, sat_pos.y + 0.4, sat_pos.z + 0.4],
-                            [0.0, 0.9, 1.0], [0.9, 0.1, 4.0, 3.0]
+                            [0.0, 0.9, 1.0],
+                            [0.9, 0.1, 4.0, 3.0],
                         );
                     }
                 }
@@ -1289,13 +1483,16 @@ impl CyberShockGame {
             builder.add_box(
                 [p_start.x - p.radius, p_start.y - p.radius, p_start.z - p.radius],
                 [p_end.x + p.radius, p_end.y + p.radius, p_end.z + p.radius],
-                p.color, [0.1, 0.1, 5.0, 0.0]
+                p.color,
+                [0.1, 0.1, 5.0, 0.0],
             );
         }
 
         // ── F. Powerup Crystals ───────────────────────────────────────────
         for pw in &self.powerups {
-            if !pw.active { continue; }
+            if !pw.active {
+                continue;
+            }
             let hover_y = 0.6 + (time * 4.0).sin() * 0.2;
             let pos = Vector3::new(pw.pos.x, hover_y, pw.pos.z);
             let col = match pw.powerup_type {
@@ -1313,7 +1510,8 @@ impl CyberShockGame {
             builder.add_box(
                 [part.pos.x - s, part.pos.y - s, part.pos.z - s],
                 [part.pos.x + s, part.pos.y + s, part.pos.z + s],
-                part.color, [0.0, 0.1, 6.0, 0.0]
+                part.color,
+                [0.0, 0.1, 6.0, 0.0],
             );
         }
 
@@ -1332,45 +1530,57 @@ fn main() {
             .with_title("CYBERSHOCK: Neon Grid Arena — Metatopia FPS")
             .with_inner_size(winit::dpi::LogicalSize::new(1280, 720))
             .build(&event_loop)
-            .unwrap()
+            .unwrap(),
     );
 
-    let _ = window.set_cursor_grab(winit::window::CursorGrabMode::Confined)
+    let _ = window
+        .set_cursor_grab(winit::window::CursorGrabMode::Confined)
         .or_else(|_| window.set_cursor_grab(winit::window::CursorGrabMode::Locked));
     window.set_cursor_visible(false);
 
     let instance = wgpu::Instance::default();
     let surface = instance.create_surface(window.clone()).unwrap();
-    let adapter = pollster::block_on(
-        instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        })
-    ).expect("No GPU adapter found");
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: Some(&surface),
+        force_fallback_adapter: false,
+    }))
+    .expect("No GPU adapter found");
 
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&wgpu::DeviceDescriptor {
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &wgpu::DeviceDescriptor {
             label: Some("CyberShock Device"),
             required_features: wgpu::Features::empty(),
             required_limits: wgpu::Limits::default(),
-        }, None)
-    ).unwrap();
+        },
+        None,
+    ))
+    .unwrap();
 
     let size = window.inner_size();
-    let mut config = surface.get_default_config(&adapter, size.width, size.height).unwrap();
+    let mut config = surface
+        .get_default_config(&adapter, size.width, size.height)
+        .unwrap();
     config.present_mode = wgpu::PresentMode::Fifo;
     surface.configure(&device, &config);
 
     const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-    let mut depth_texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Depth"),
-        size: wgpu::Extent3d { width: config.width, height: config.height, depth_or_array_layers: 1 },
-        mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    }).create_view(&wgpu::TextureViewDescriptor::default());
+    let mut depth_texture = device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("Depth"),
+            size: wgpu::Extent3d {
+                width: config.width,
+                height: config.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor::default());
 
     // Uniform Buffers
     let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1391,23 +1601,40 @@ fn main() {
         label: Some("Uniform BGL"),
         entries: &[
             wgpu::BindGroupLayoutEntry {
-                binding: 0, visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
                 count: None,
             },
             wgpu::BindGroupLayoutEntry {
-                binding: 1, visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
                 count: None,
             },
         ],
     });
 
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("Uniform BG"), layout: &bind_group_layout,
+        label: Some("Uniform BG"),
+        layout: &bind_group_layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: scene_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: scene_buffer.as_entire_binding(),
+            },
         ],
     });
 
@@ -1417,20 +1644,39 @@ fn main() {
     });
 
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("Pipeline Layout"), bind_group_layouts: &[&bind_group_layout], push_constant_ranges: &[],
+        label: Some("Pipeline Layout"),
+        bind_group_layouts: &[&bind_group_layout],
+        push_constant_ranges: &[],
     });
 
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Render Pipeline"), layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState { module: &shader, entry_point: "vs_main", buffers: &[GameVertex::LAYOUT] },
+        label: Some("Render Pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: "vs_main",
+            buffers: &[GameVertex::LAYOUT],
+        },
         fragment: Some(wgpu::FragmentState {
-            module: &shader, entry_point: "fs_main",
-            targets: &[Some(wgpu::ColorTargetState { format: config.format, blend: Some(wgpu::BlendState::REPLACE), write_mask: wgpu::ColorWrites::ALL })],
+            module: &shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: config.format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
         }),
-        primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
         depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT, depth_write_enabled: true, depth_compare: wgpu::CompareFunction::Less,
-            stencil: wgpu::StencilState::default(), bias: wgpu::DepthBiasState::default(),
+            format: DEPTH_FORMAT,
+            depth_write_enabled: true,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
         }),
         multisample: wgpu::MultisampleState::default(),
         multiview: None,
@@ -1452,7 +1698,10 @@ fn main() {
         target.set_control_flow(ControlFlow::Poll);
 
         match event {
-            Event::DeviceEvent { event: DeviceEvent::MouseMotion { delta }, .. } => {
+            Event::DeviceEvent {
+                event: DeviceEvent::MouseMotion { delta },
+                ..
+            } => {
                 game.mouse_delta.0 += delta.0 as f32;
                 game.mouse_delta.1 += delta.1 as f32;
             }
@@ -1460,16 +1709,26 @@ fn main() {
                 WinitWindowEvent::CloseRequested => target.exit(),
                 WinitWindowEvent::Resized(s) => {
                     if s.width > 0 && s.height > 0 {
-                        config.width = s.width; config.height = s.height;
+                        config.width = s.width;
+                        config.height = s.height;
                         surface.configure(&device, &config);
-                        depth_texture = device.create_texture(&wgpu::TextureDescriptor {
-                            label: Some("Depth"),
-                            size: wgpu::Extent3d { width: config.width, height: config.height, depth_or_array_layers: 1 },
-                            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
-                            format: DEPTH_FORMAT,
-                            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-                            view_formats: &[],
-                        }).create_view(&wgpu::TextureViewDescriptor::default());
+                        depth_texture = device
+                            .create_texture(&wgpu::TextureDescriptor {
+                                label: Some("Depth"),
+                                size: wgpu::Extent3d {
+                                    width: config.width,
+                                    height: config.height,
+                                    depth_or_array_layers: 1,
+                                },
+                                mip_level_count: 1,
+                                sample_count: 1,
+                                dimension: wgpu::TextureDimension::D2,
+                                format: DEPTH_FORMAT,
+                                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                                view_formats: &[],
+                            })
+                            .create_view(&wgpu::TextureViewDescriptor::default());
                     }
                 }
                 WinitWindowEvent::KeyboardInput { event: ke, .. } => {
@@ -1493,12 +1752,17 @@ fn main() {
                                     }
                                     KeyCode::KeyQ => {
                                         game.player.current_weapon = (game.player.current_weapon + 1) % 3;
-                                        println!("🔫 Weapon: {}", game.player.weapons[game.player.current_weapon].name);
+                                        println!(
+                                            "🔫 Weapon: {}",
+                                            game.player.weapons[game.player.current_weapon].name
+                                        );
                                     }
                                     KeyCode::KeyR => game.start_reload(),
                                     KeyCode::ShiftLeft | KeyCode::ShiftRight => game.dash(),
                                     KeyCode::Enter => {
-                                        if game.state == GameState::GameOver || game.state == GameState::Victory {
+                                        if game.state == GameState::GameOver
+                                            || game.state == GameState::Victory
+                                        {
                                             game = CyberShockGame::new();
                                             game.spawn_wave(1);
                                         }
@@ -1512,7 +1776,11 @@ fn main() {
                         }
                     }
                 }
-                WinitWindowEvent::MouseInput { state: ElementState::Pressed, button: WinitMouseButton::Left, .. } => {
+                WinitWindowEvent::MouseInput {
+                    state: ElementState::Pressed,
+                    button: WinitMouseButton::Left,
+                    ..
+                } => {
                     let elapsed = start_time.elapsed().as_secs_f32();
                     game.try_fire(elapsed);
                 }
@@ -1529,11 +1797,13 @@ fn main() {
                     let num_indices = idxs.len() as u32;
 
                     let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("Dynamic Vertices"), contents: bytemuck::cast_slice(&verts),
+                        label: Some("Dynamic Vertices"),
+                        contents: bytemuck::cast_slice(&verts),
                         usage: wgpu::BufferUsages::VERTEX,
                     });
                     let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("Dynamic Indices"), contents: bytemuck::cast_slice(&idxs),
+                        label: Some("Dynamic Indices"),
+                        contents: bytemuck::cast_slice(&idxs),
                         usage: wgpu::BufferUsages::INDEX,
                     });
 
@@ -1541,8 +1811,16 @@ fn main() {
                     let aspect = config.width as f32 / config.height as f32;
                     let proj = perspective(Deg(75.0), aspect, 0.1, 500.0);
 
-                    let shake_x = if game.screen_shake > 0.0 { (elapsed * 45.0).sin() * game.screen_shake * 0.3 } else { 0.0 };
-                    let shake_y = if game.screen_shake > 0.0 { (elapsed * 35.0).cos() * game.screen_shake * 0.3 } else { 0.0 };
+                    let shake_x = if game.screen_shake > 0.0 {
+                        (elapsed * 45.0).sin() * game.screen_shake * 0.3
+                    } else {
+                        0.0
+                    };
+                    let shake_y = if game.screen_shake > 0.0 {
+                        (elapsed * 35.0).cos() * game.screen_shake * 0.3
+                    } else {
+                        0.0
+                    };
 
                     let cam_pos = game.player.pos + Vector3::new(shake_x, shake_y, 0.0);
                     let fwd = game.player.forward();
@@ -1550,7 +1828,7 @@ fn main() {
                     let view = Matrix4::look_at_rh(
                         Point3::new(cam_pos.x, cam_pos.y, cam_pos.z),
                         target_pt,
-                        Vector3::new(0.0, 1.0, 0.0)
+                        Vector3::new(0.0, 1.0, 0.0),
                     );
                     let vp: [[f32; 4]; 4] = (proj * view).into();
 
@@ -1561,7 +1839,9 @@ fn main() {
                     queue.write_buffer(&camera_buffer, 0, bytemuck::cast_slice(&[cam_uniform]));
 
                     // Find Boss HP percentage if boss is present
-                    let boss_hp_pct = game.enemies.iter()
+                    let boss_hp_pct = game
+                        .enemies
+                        .iter()
                         .find(|e| e.enemy_type == EnemyType::Boss && e.active)
                         .map(|b| b.hp / b.max_hp)
                         .unwrap_or(0.0);
@@ -1572,8 +1852,18 @@ fn main() {
                         sun_direction: [0.3, 0.8, 0.5, 1.8],
                         sun_color: [0.8, 0.85, 1.0, 0.0],
                         light0_pos: [cam_pos.x, cam_pos.y, cam_pos.z, 12.0],
-                        light0_color: [active_weapon.color[0], active_weapon.color[1], active_weapon.color[2], game.muzzle_flash_timer * 15.0],
-                        params: [elapsed, game.player.dmg_flash_timer, 0.15, game.muzzle_flash_timer],
+                        light0_color: [
+                            active_weapon.color[0],
+                            active_weapon.color[1],
+                            active_weapon.color[2],
+                            game.muzzle_flash_timer * 15.0,
+                        ],
+                        params: [
+                            elapsed,
+                            game.player.dmg_flash_timer,
+                            0.15,
+                            game.muzzle_flash_timer,
+                        ],
                         game_data: [
                             game.player.hp,
                             game.player.shield,
@@ -1598,27 +1888,56 @@ fn main() {
                                 GameState::GameOver => 4.0,
                             },
                         ],
-                        extra2: [game.active_light_pos.x, game.active_light_pos.y, game.active_light_pos.z, 15.0],
-                        extra3: [game.active_light_color[0], game.active_light_color[1], game.active_light_color[2], game.active_light_intensity],
-                        hud_info: [config.width as f32, config.height as f32, game.player.max_hp, active_weapon.mag_size as f32],
+                        extra2: [
+                            game.active_light_pos.x,
+                            game.active_light_pos.y,
+                            game.active_light_pos.z,
+                            15.0,
+                        ],
+                        extra3: [
+                            game.active_light_color[0],
+                            game.active_light_color[1],
+                            game.active_light_color[2],
+                            game.active_light_intensity,
+                        ],
+                        hud_info: [
+                            config.width as f32,
+                            config.height as f32,
+                            game.player.max_hp,
+                            active_weapon.mag_size as f32,
+                        ],
                     };
                     queue.write_buffer(&scene_buffer, 0, bytemuck::cast_slice(&[scene_uniform]));
 
                     // Render Pass
                     let frame = surface.get_current_texture().unwrap();
                     let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
-                    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("Render Encoder") });
+                    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some("Render Encoder"),
+                    });
 
                     {
                         let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some("Scene Pass"),
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &view, resolve_target: None,
-                                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color { r: 0.01, g: 0.01, b: 0.03, a: 1.0 }), store: wgpu::StoreOp::Store },
+                                view: &view,
+                                resolve_target: None,
+                                ops: wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                                        r: 0.01,
+                                        g: 0.01,
+                                        b: 0.03,
+                                        a: 1.0,
+                                    }),
+                                    store: wgpu::StoreOp::Store,
+                                },
                             })],
                             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                                 view: &depth_texture,
-                                depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
+                                depth_ops: Some(wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(1.0),
+                                    store: wgpu::StoreOp::Store,
+                                }),
                                 stencil_ops: None,
                             }),
                             timestamp_writes: None,
@@ -1636,7 +1955,7 @@ fn main() {
                     frame.present();
                 }
                 _ => {}
-            }
+            },
             Event::AboutToWait => {
                 window.request_redraw();
             }

@@ -21,18 +21,18 @@
 //! fn main() { run_game(MyGame { score: 0 }); }
 //! ```
 
-use cgmath::{InnerSpace, Matrix4, Deg, perspective, Point3, Vector3};
-use winit::{
-    event::{Event, WindowEvent, ElementState, DeviceEvent, MouseButton as WinitMouseButton},
-    keyboard::{KeyCode, PhysicalKey},
-    event_loop::{ControlFlow, EventLoop},
-    window::WindowBuilder,
-};
-use wgpu::util::DeviceExt;
+use crate::audio::AudioEngine;
+use crate::collision::{CollisionWorld, Ray};
+use cgmath::{Deg, InnerSpace, Matrix4, Point3, Vector3, perspective};
 use std::collections::HashSet;
 use std::time::Instant;
-use crate::collision::{CollisionWorld, Ray};
-use crate::audio::AudioEngine;
+use wgpu::util::DeviceExt;
+use winit::{
+    event::{DeviceEvent, ElementState, Event, MouseButton as WinitMouseButton, WindowEvent},
+    event_loop::{ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
+    window::WindowBuilder,
+};
 
 // ─── Public Key Enum (simplified) ──────────────────────────────────────────
 
@@ -83,8 +83,10 @@ impl Default for SceneUniform {
             light0_color: [1.0, 0.9, 0.8, 20.0],
             params: [0.0; 4],
             game_data: [0.0; 4],
-            extra0: [0.0; 4], extra1: [0.0; 4],
-            extra2: [0.0; 4], extra3: [0.0; 4],
+            extra0: [0.0; 4],
+            extra1: [0.0; 4],
+            extra2: [0.0; 4],
+            extra3: [0.0; 4],
             hud_info: [0.0; 4],
         }
     }
@@ -163,12 +165,24 @@ impl GameVertex {
 
     /// Quick constructor for a colored vertex.
     pub fn colored(pos: [f32; 3], normal: [f32; 3], color: [f32; 3]) -> Self {
-        Self { position: pos, normal, uv: [0.0, 0.0], color, pbr: [0.0, 0.5, 0.0, 0.0] }
+        Self {
+            position: pos,
+            normal,
+            uv: [0.0, 0.0],
+            color,
+            pbr: [0.0, 0.5, 0.0, 0.0],
+        }
     }
 
     /// Full constructor for GameVertex.
     pub fn new(pos: [f32; 3], normal: [f32; 3], color: [f32; 3], pbr: [f32; 4]) -> Self {
-        Self { position: pos, normal, uv: [0.0, 0.0], color, pbr }
+        Self {
+            position: pos,
+            normal,
+            uv: [0.0, 0.0],
+            color,
+            pbr,
+        }
     }
 }
 
@@ -182,10 +196,10 @@ impl MeshBuilder {
     pub fn floor(size: f32, color: [f32; 3]) -> (Vec<GameVertex>, Vec<u32>) {
         let h = size / 2.0;
         let verts = vec![
-            GameVertex::colored([-h, 0.0, -h], [0.0,1.0,0.0], color),
-            GameVertex::colored([ h, 0.0, -h], [0.0,1.0,0.0], color),
-            GameVertex::colored([ h, 0.0,  h], [0.0,1.0,0.0], color),
-            GameVertex::colored([-h, 0.0,  h], [0.0,1.0,0.0], color),
+            GameVertex::colored([-h, 0.0, -h], [0.0, 1.0, 0.0], color),
+            GameVertex::colored([h, 0.0, -h], [0.0, 1.0, 0.0], color),
+            GameVertex::colored([h, 0.0, h], [0.0, 1.0, 0.0], color),
+            GameVertex::colored([-h, 0.0, h], [0.0, 1.0, 0.0], color),
         ];
         let indices = vec![0, 1, 2, 0, 2, 3];
         (verts, indices)
@@ -196,20 +210,29 @@ impl MeshBuilder {
         let h = size / 2.0;
         let mut verts = Vec::new();
         let mut indices = Vec::new();
-        let faces: [([f32;3], [[f32;3];4]); 6] = [
-            ([0.0,0.0,-1.0], [[-h,-h,-h],[h,-h,-h],[h,h,-h],[-h,h,-h]]),  // front
-            ([0.0,0.0, 1.0], [[h,-h,h],[-h,-h,h],[-h,h,h],[h,h,h]]),      // back
-            ([0.0,1.0, 0.0], [[-h,h,-h],[h,h,-h],[h,h,h],[-h,h,h]]),      // top
-            ([0.0,-1.0,0.0], [[-h,-h,h],[h,-h,h],[h,-h,-h],[-h,-h,-h]]),   // bottom
-            ([-1.0,0.0,0.0], [[-h,-h,h],[-h,-h,-h],[-h,h,-h],[-h,h,h]]),  // left
-            ([1.0,0.0, 0.0], [[h,-h,-h],[h,-h,h],[h,h,h],[h,h,-h]]),      // right
+        let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
+            (
+                [0.0, 0.0, -1.0],
+                [[-h, -h, -h], [h, -h, -h], [h, h, -h], [-h, h, -h]],
+            ), // front
+            ([0.0, 0.0, 1.0], [[h, -h, h], [-h, -h, h], [-h, h, h], [h, h, h]]), // back
+            ([0.0, 1.0, 0.0], [[-h, h, -h], [h, h, -h], [h, h, h], [-h, h, h]]), // top
+            (
+                [0.0, -1.0, 0.0],
+                [[-h, -h, h], [h, -h, h], [h, -h, -h], [-h, -h, -h]],
+            ), // bottom
+            (
+                [-1.0, 0.0, 0.0],
+                [[-h, -h, h], [-h, -h, -h], [-h, h, -h], [-h, h, h]],
+            ), // left
+            ([1.0, 0.0, 0.0], [[h, -h, -h], [h, -h, h], [h, h, h], [h, h, -h]]), // right
         ];
         for (n, corners) in &faces {
             let base = verts.len() as u32;
             for c in corners {
                 verts.push(GameVertex::colored(*c, *n, color));
             }
-            indices.extend_from_slice(&[base, base+1, base+2, base, base+2, base+3]);
+            indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
         (verts, indices)
     }
@@ -276,20 +299,34 @@ pub struct UpdateCtx<'a> {
 
 impl<'a> UpdateCtx<'a> {
     /// Returns `true` while the key is held down.
-    pub fn key_held(&self, key: VirtualKey) -> bool { self.keys_held.contains(&key) }
+    pub fn key_held(&self, key: VirtualKey) -> bool {
+        self.keys_held.contains(&key)
+    }
     /// Returns `true` only on the frame the key was first pressed.
-    pub fn key_pressed(&self, key: VirtualKey) -> bool { self.keys_just_pressed.contains(&key) }
+    pub fn key_pressed(&self, key: VirtualKey) -> bool {
+        self.keys_just_pressed.contains(&key)
+    }
     /// Returns `true` only on the frame a mouse button was clicked.
-    pub fn mouse_pressed(&self, btn: WinitMouseButton) -> bool { self.mouse_just_pressed.contains(&btn) }
+    pub fn mouse_pressed(&self, btn: WinitMouseButton) -> bool {
+        self.mouse_just_pressed.contains(&btn)
+    }
     /// Returns `true` if the mouse button is currently held down.
-    pub fn mouse_held(&self, btn: WinitMouseButton) -> bool { self.mouse_held_set.contains(&btn) }
+    pub fn mouse_held(&self, btn: WinitMouseButton) -> bool {
+        self.mouse_held_set.contains(&btn)
+    }
     /// Current mouse cursor position in window coordinates (pixels).
-    pub fn mouse_pos(&self) -> (f32, f32) { self.mouse_pos_val }
+    pub fn mouse_pos(&self) -> (f32, f32) {
+        self.mouse_pos_val
+    }
     /// Signal the game to exit.
-    pub fn quit(&mut self) { *self.quit_flag = true; }
+    pub fn quit(&mut self) {
+        *self.quit_flag = true;
+    }
 
     /// Raw mouse delta this frame (pixels).
-    pub fn mouse_delta(&self) -> (f32, f32) { self.mouse_delta_val }
+    pub fn mouse_delta(&self) -> (f32, f32) {
+        self.mouse_delta_val
+    }
 
     /// World-space ray from camera through the crosshair (screen center).
     pub fn aim_direction(&self) -> Vector3<f32> {
@@ -311,12 +348,24 @@ impl<'a> UpdateCtx<'a> {
         let flat_fwd = Vector3::new(fwd.x, 0.0, fwd.z).normalize() * speed;
         let flat_right = right * speed;
 
-        if self.key_held(VirtualKey::KeyW) { self.camera.position += flat_fwd; }
-        if self.key_held(VirtualKey::KeyS) { self.camera.position -= flat_fwd; }
-        if self.key_held(VirtualKey::KeyA) { self.camera.position -= flat_right; }
-        if self.key_held(VirtualKey::KeyD) { self.camera.position += flat_right; }
-        if self.key_held(VirtualKey::Space) { self.camera.position.y += speed; }
-        if self.key_held(VirtualKey::ShiftLeft) { self.camera.position.y -= speed; }
+        if self.key_held(VirtualKey::KeyW) {
+            self.camera.position += flat_fwd;
+        }
+        if self.key_held(VirtualKey::KeyS) {
+            self.camera.position -= flat_fwd;
+        }
+        if self.key_held(VirtualKey::KeyA) {
+            self.camera.position -= flat_right;
+        }
+        if self.key_held(VirtualKey::KeyD) {
+            self.camera.position += flat_right;
+        }
+        if self.key_held(VirtualKey::Space) {
+            self.camera.position.y += speed;
+        }
+        if self.key_held(VirtualKey::ShiftLeft) {
+            self.camera.position.y -= speed;
+        }
     }
 }
 
@@ -327,9 +376,13 @@ impl<'a> UpdateCtx<'a> {
 /// Only [`update`](GameApp::update) is required. Everything else has defaults.
 pub trait GameApp {
     /// Window title.
-    fn title(&self) -> &str { "Metatopia Game" }
+    fn title(&self) -> &str {
+        "Metatopia Game"
+    }
     /// Window dimensions. Default: 1280×720.
-    fn window_size(&self) -> (u32, u32) { (1280, 720) }
+    fn window_size(&self) -> (u32, u32) {
+        (1280, 720)
+    }
 
     /// Called once at startup. Load resources, set initial state.
     fn init(&mut self) {}
@@ -338,10 +391,14 @@ pub trait GameApp {
     fn update(&mut self, ctx: &mut UpdateCtx);
 
     /// Whether the mesh is dynamic and rebuilt every frame. Default: false.
-    fn is_dynamic_mesh(&self) -> bool { false }
+    fn is_dynamic_mesh(&self) -> bool {
+        false
+    }
 
     /// Whether mouse clicks automatically grab the cursor for FPS camera. Default: true.
-    fn grab_cursor(&self) -> bool { true }
+    fn grab_cursor(&self) -> bool {
+        true
+    }
 
     /// Return the WGSL shader source. Default loads `shaders/template_game.wgsl`.
     fn shader_source(&self) -> String {
@@ -354,8 +411,13 @@ pub trait GameApp {
         let (mut verts, mut idxs) = MeshBuilder::floor(20.0, [0.3, 0.3, 0.35]);
         let (cv, ci) = MeshBuilder::cube(1.0, [0.8, 0.2, 0.3]);
         let offset = verts.len() as u32;
-        for mut v in cv { v.position[1] += 0.5; verts.push(v); }
-        for i in ci { idxs.push(i + offset); }
+        for mut v in cv {
+            v.position[1] += 0.5;
+            verts.push(v);
+        }
+        for i in ci {
+            idxs.push(i + offset);
+        }
         (verts, idxs)
     }
 }
@@ -365,13 +427,22 @@ pub trait GameApp {
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 fn create_depth_texture(device: &wgpu::Device, w: u32, h: u32) -> wgpu::TextureView {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("Depth"), size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-        mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
-        format: DEPTH_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    }).create_view(&wgpu::TextureViewDescriptor::default())
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("Depth"),
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor::default())
 }
 
 // ─── run_game() — the single entry point ───────────────────────────────────
@@ -399,30 +470,33 @@ pub fn run_game(mut app: impl GameApp + 'static) {
             .with_title(app.title())
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .build(&event_loop)
-            .unwrap()
+            .unwrap(),
     );
 
     // ── wgpu setup ─────────────────────────────────────────────────
     let instance = wgpu::Instance::default();
     let surface = instance.create_surface(window.clone()).unwrap();
-    let adapter = pollster::block_on(
-        instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-        })
-    ).expect("No GPU adapter found");
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: Some(&surface),
+        force_fallback_adapter: false,
+    }))
+    .expect("No GPU adapter found");
 
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&wgpu::DeviceDescriptor {
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &wgpu::DeviceDescriptor {
             label: Some("Game Device"),
             required_features: wgpu::Features::empty(),
             required_limits: wgpu::Limits::default(),
-        }, None)
-    ).unwrap();
+        },
+        None,
+    ))
+    .unwrap();
 
     let size = window.inner_size();
-    let mut config = surface.get_default_config(&adapter, size.width, size.height).unwrap();
+    let mut config = surface
+        .get_default_config(&adapter, size.width, size.height)
+        .unwrap();
     config.present_mode = wgpu::PresentMode::Fifo;
     surface.configure(&device, &config);
 
@@ -432,24 +506,31 @@ pub fn run_game(mut app: impl GameApp + 'static) {
     // ── Mesh ───────────────────────────────────────────────────────
     let (vertices, indices) = app.build_mesh();
     let mut vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Vertices"), contents: bytemuck::cast_slice(&vertices),
+        label: Some("Vertices"),
+        contents: bytemuck::cast_slice(&vertices),
         usage: wgpu::BufferUsages::VERTEX,
     });
     let mut index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Indices"), contents: bytemuck::cast_slice(&indices),
+        label: Some("Indices"),
+        contents: bytemuck::cast_slice(&indices),
         usage: wgpu::BufferUsages::INDEX,
     });
     let mut num_indices = indices.len() as u32;
 
     // ── Uniforms ───────────────────────────────────────────────────
-    let mut camera_uniform = CameraUniform { view_proj: [[0.0;4];4], view_position: [0.0;4] };
+    let mut camera_uniform = CameraUniform {
+        view_proj: [[0.0; 4]; 4],
+        view_position: [0.0; 4],
+    };
     let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Camera"), contents: bytemuck::cast_slice(&[camera_uniform]),
+        label: Some("Camera"),
+        contents: bytemuck::cast_slice(&[camera_uniform]),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     });
     let mut scene_uniform = SceneUniform::default();
     let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("Scene"), contents: bytemuck::cast_slice(&[scene_uniform]),
+        label: Some("Scene"),
+        contents: bytemuck::cast_slice(&[scene_uniform]),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     });
 
@@ -458,52 +539,78 @@ pub fn run_game(mut app: impl GameApp + 'static) {
         label: Some("Uniforms"),
         entries: &[
             wgpu::BindGroupLayoutEntry {
-                binding: 0, visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
                 count: None,
             },
             wgpu::BindGroupLayoutEntry {
-                binding: 1, visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
                 count: None,
             },
         ],
     });
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("Uniforms"), layout: &bind_layout,
+        label: Some("Uniforms"),
+        layout: &bind_layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
-            wgpu::BindGroupEntry { binding: 1, resource: scene_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: scene_buffer.as_entire_binding(),
+            },
         ],
     });
 
     // ── Pipeline ───────────────────────────────────────────────────
     let shader_src = app.shader_source();
     let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Game Shader"), source: wgpu::ShaderSource::Wgsl(shader_src.into()),
+        label: Some("Game Shader"),
+        source: wgpu::ShaderSource::Wgsl(shader_src.into()),
     });
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: None, bind_group_layouts: &[&bind_layout], push_constant_ranges: &[],
+        label: None,
+        bind_group_layouts: &[&bind_layout],
+        push_constant_ranges: &[],
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Game Pipeline"), layout: Some(&pipeline_layout),
+        label: Some("Game Pipeline"),
+        layout: Some(&pipeline_layout),
         vertex: wgpu::VertexState {
-            module: &shader_module, entry_point: "vs_main",
+            module: &shader_module,
+            entry_point: "vs_main",
             buffers: &[GameVertex::LAYOUT],
         },
         fragment: Some(wgpu::FragmentState {
-            module: &shader_module, entry_point: "fs_main",
+            module: &shader_module,
+            entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
-                format: config.format, blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                format: config.format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
         primitive: wgpu::PrimitiveState {
             topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None, ..Default::default()
+            cull_mode: None,
+            ..Default::default()
         },
         depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT, depth_write_enabled: true,
+            format: DEPTH_FORMAT,
+            depth_write_enabled: true,
             depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
@@ -538,14 +645,20 @@ pub fn run_game(mut app: impl GameApp + 'static) {
 
     // ── Event Loop ─────────────────────────────────────────────────
     let _ = event_loop.run(move |event, target| {
-        if quit { target.exit(); return; }
+        if quit {
+            target.exit();
+            return;
+        }
 
         match event {
             Event::WindowEvent { event: ref we, .. } => match we {
-                WindowEvent::CloseRequested => { quit = true; }
+                WindowEvent::CloseRequested => {
+                    quit = true;
+                }
                 WindowEvent::Resized(s) => {
                     if s.width > 0 && s.height > 0 {
-                        config.width = s.width; config.height = s.height;
+                        config.width = s.width;
+                        config.height = s.height;
                         surface.configure(&device, &config);
                         depth_view = create_depth_texture(&device, s.width, s.height);
                     }
@@ -562,26 +675,26 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                                 }
                                 keys_held.insert(code);
                             }
-                            ElementState::Released => { keys_held.remove(&code); }
-                        }
-                    }
-                }
-                WindowEvent::MouseInput { state, button, .. } => {
-                    match state {
-                        ElementState::Pressed => {
-                            mouse_just_pressed.insert(*button);
-                            mouse_held_set.insert(*button);
-                            if should_grab_cursor && !cursor_grabbed {
-                                let _ = window.set_cursor_grab(winit::window::CursorGrabMode::Confined);
-                                window.set_cursor_visible(false);
-                                cursor_grabbed = true;
+                            ElementState::Released => {
+                                keys_held.remove(&code);
                             }
                         }
-                        ElementState::Released => {
-                            mouse_held_set.remove(button);
-                        }
                     }
                 }
+                WindowEvent::MouseInput { state, button, .. } => match state {
+                    ElementState::Pressed => {
+                        mouse_just_pressed.insert(*button);
+                        mouse_held_set.insert(*button);
+                        if should_grab_cursor && !cursor_grabbed {
+                            let _ = window.set_cursor_grab(winit::window::CursorGrabMode::Confined);
+                            window.set_cursor_visible(false);
+                            cursor_grabbed = true;
+                        }
+                    }
+                    ElementState::Released => {
+                        mouse_held_set.remove(button);
+                    }
+                },
                 WindowEvent::RedrawRequested => {
                     let now = Instant::now();
                     let dt = (now - last_frame).as_secs_f32().min(0.1);
@@ -599,10 +712,12 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                     // Call the user's update
                     {
                         let mut ctx = UpdateCtx {
-                            camera: &mut camera, scene: &mut scene_uniform,
+                            camera: &mut camera,
+                            scene: &mut scene_uniform,
                             collision: &mut collision_world,
                             audio: &mut audio_engine,
-                            time: elapsed, dt,
+                            time: elapsed,
+                            dt,
                             resolution: (config.width, config.height),
                             frame: frame_count,
                             keys_held: &keys_held,
@@ -621,11 +736,13 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                         let (new_verts, new_indices) = app.build_mesh();
                         if !new_indices.is_empty() {
                             vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                label: Some("Dynamic Vertices"), contents: bytemuck::cast_slice(&new_verts),
+                                label: Some("Dynamic Vertices"),
+                                contents: bytemuck::cast_slice(&new_verts),
                                 usage: wgpu::BufferUsages::VERTEX,
                             });
                             index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                label: Some("Dynamic Indices"), contents: bytemuck::cast_slice(&new_indices),
+                                label: Some("Dynamic Indices"),
+                                contents: bytemuck::cast_slice(&new_indices),
                                 usage: wgpu::BufferUsages::INDEX,
                             });
                             num_indices = new_indices.len() as u32;
@@ -641,11 +758,10 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                     let aspect = config.width as f32 / config.height as f32;
                     let proj = perspective(Deg(70.0), aspect, 0.1, 500.0);
                     let view = camera.view_matrix();
-                    let vp: [[f32;4];4] = (proj * view).into();
+                    let vp: [[f32; 4]; 4] = (proj * view).into();
                     camera_uniform.view_proj = vp;
-                    camera_uniform.view_position = [
-                        camera.position.x, camera.position.y, camera.position.z, 1.0,
-                    ];
+                    camera_uniform.view_position =
+                        [camera.position.x, camera.position.y, camera.position.z, 1.0];
 
                     queue.write_buffer(&camera_buffer, 0, bytemuck::cast_slice(&[camera_uniform]));
                     queue.write_buffer(&scene_buffer, 0, bytemuck::cast_slice(&[scene_uniform]));
@@ -659,24 +775,37 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                         }
                         Err(_) => return,
                     };
-                    let view = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
-                    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+                    let view = output
+                        .texture
+                        .create_view(&wgpu::TextureViewDescriptor::default());
+                    let mut encoder =
+                        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
                     {
                         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: None,
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &view, resolve_target: None,
+                                view: &view,
+                                resolve_target: None,
                                 ops: wgpu::Operations {
-                                    load: wgpu::LoadOp::Clear(wgpu::Color { r: 0.004, g: 0.005, b: 0.010, a: 1.0 }),
+                                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                                        r: 0.004,
+                                        g: 0.005,
+                                        b: 0.010,
+                                        a: 1.0,
+                                    }),
                                     store: wgpu::StoreOp::Store,
                                 },
                             })],
                             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                                 view: &depth_view,
-                                depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }),
+                                depth_ops: Some(wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(1.0),
+                                    store: wgpu::StoreOp::Store,
+                                }),
                                 stencil_ops: None,
                             }),
-                            timestamp_writes: None, occlusion_query_set: None,
+                            timestamp_writes: None,
+                            occlusion_query_set: None,
                         });
                         pass.set_pipeline(&pipeline);
                         pass.set_bind_group(0, &bind_group, &[]);
@@ -689,17 +818,22 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                 }
                 _ => {}
             },
-            Event::DeviceEvent { event: DeviceEvent::MouseMotion { delta }, .. } => {
-                let can_look = cursor_grabbed || (!should_grab_cursor && mouse_held_set.contains(&WinitMouseButton::Right));
+            Event::DeviceEvent {
+                event: DeviceEvent::MouseMotion { delta },
+                ..
+            } => {
+                let can_look = cursor_grabbed
+                    || (!should_grab_cursor && mouse_held_set.contains(&WinitMouseButton::Right));
                 if can_look {
                     camera.yaw += delta.0 as f32 * camera.look_sensitivity;
-                    camera.pitch = (camera.pitch - delta.1 as f32 * camera.look_sensitivity)
-                        .clamp(-1.5, 1.5);
+                    camera.pitch = (camera.pitch - delta.1 as f32 * camera.look_sensitivity).clamp(-1.5, 1.5);
                     mouse_delta.0 += delta.0 as f32;
                     mouse_delta.1 += delta.1 as f32;
                 }
             }
-            Event::AboutToWait => { window.request_redraw(); }
+            Event::AboutToWait => {
+                window.request_redraw();
+            }
             _ => {}
         }
     });
@@ -720,15 +854,26 @@ mod tests {
         assert_eq!(idxs.len(), 6, "floor should have 6 indices (2 triangles)");
         // All normals point up
         for v in &verts {
-            assert!((v.normal[1] - 1.0).abs() < 0.001, "floor normal should be (0,1,0)");
+            assert!(
+                (v.normal[1] - 1.0).abs() < 0.001,
+                "floor normal should be (0,1,0)"
+            );
         }
     }
 
     #[test]
     fn cube_has_correct_geometry() {
         let (verts, idxs) = MeshBuilder::cube(2.0, [1.0, 1.0, 1.0]);
-        assert_eq!(verts.len(), 24, "cube should have 24 vertices (4 per face × 6 faces)");
-        assert_eq!(idxs.len(), 36, "cube should have 36 indices (6 per face × 6 faces)");
+        assert_eq!(
+            verts.len(),
+            24,
+            "cube should have 24 vertices (4 per face × 6 faces)"
+        );
+        assert_eq!(
+            idxs.len(),
+            36,
+            "cube should have 36 indices (6 per face × 6 faces)"
+        );
         // All indices should be in range
         for &i in &idxs {
             assert!(i < verts.len() as u32, "index out of range");
@@ -739,8 +884,12 @@ mod tests {
     fn cube_normals_point_outward() {
         let (verts, _) = MeshBuilder::cube(1.0, [1.0, 1.0, 1.0]);
         for v in &verts {
-            let n_len = (v.normal[0]*v.normal[0] + v.normal[1]*v.normal[1] + v.normal[2]*v.normal[2]).sqrt();
-            assert!((n_len - 1.0).abs() < 0.01, "normals should be unit length, got {n_len}");
+            let n_len =
+                (v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2]).sqrt();
+            assert!(
+                (n_len - 1.0).abs() < 0.01,
+                "normals should be unit length, got {n_len}"
+            );
         }
     }
 
@@ -759,8 +908,12 @@ mod tests {
     fn sphere_normals_are_unit_length() {
         let (verts, _) = MeshBuilder::sphere(2.0, 8, 6, [1.0, 1.0, 1.0]);
         for v in &verts {
-            let n_len = (v.normal[0]*v.normal[0] + v.normal[1]*v.normal[1] + v.normal[2]*v.normal[2]).sqrt();
-            assert!((n_len - 1.0).abs() < 0.02, "sphere normal should be unit length, got {n_len}");
+            let n_len =
+                (v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2]).sqrt();
+            assert!(
+                (n_len - 1.0).abs() < 0.02,
+                "sphere normal should be unit length, got {n_len}"
+            );
         }
     }
 
@@ -782,16 +935,21 @@ mod tests {
         let fwd = cam.forward();
         let right = cam.right();
         let dot = fwd.x * right.x + fwd.y * right.y + fwd.z * right.z;
-        assert!(dot.abs() < 0.01, "right should be perpendicular to forward, dot={dot}");
+        assert!(
+            dot.abs() < 0.01,
+            "right should be perpendicular to forward, dot={dot}"
+        );
     }
 
     #[test]
     fn camera_pitch_clamp() {
-        let mut cam = FpsCamera::default();
-        cam.pitch = 2.0; // beyond 1.5
+        let cam = FpsCamera {
+            pitch: 2.0, // beyond 1.5
+            ..Default::default()
+        };
         let fwd = cam.forward();
         // Even with extreme pitch, forward should still be valid
-        let len = (fwd.x*fwd.x + fwd.y*fwd.y + fwd.z*fwd.z).sqrt();
+        let len = (fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z).sqrt();
         assert!((len - 1.0).abs() < 0.01, "forward should stay unit length");
     }
 

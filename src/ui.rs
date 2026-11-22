@@ -100,7 +100,13 @@ impl UiCanvas {
     }
 
     /// Draw a colored solid 2D rectangle with anchor
-    pub fn draw_rect(&mut self, anchor: Anchor, offset: (f32, f32), size: (f32, f32), color: [f32; 4]) -> Rect {
+    pub fn draw_rect(
+        &mut self,
+        anchor: Anchor,
+        offset: (f32, f32),
+        size: (f32, f32),
+        color: [f32; 4],
+    ) -> Rect {
         let (ax, ay) = self.anchor_pos(anchor, offset.0, offset.1);
         let rect = match anchor {
             Anchor::TopLeft => Rect::new(ax, ay, size.0, size.1),
@@ -110,9 +116,7 @@ impl UiCanvas {
             Anchor::TopRight | Anchor::BottomRight | Anchor::CenterRight => {
                 Rect::new(ax - size.0, ay, size.0, size.1)
             }
-            Anchor::BottomLeft | Anchor::CenterLeft => {
-                Rect::new(ax, ay - size.1, size.0, size.1)
-            }
+            Anchor::BottomLeft | Anchor::CenterLeft => Rect::new(ax, ay - size.1, size.0, size.1),
         };
 
         self.quads.push(UiQuad { rect, color });
@@ -133,7 +137,10 @@ impl UiCanvas {
         let ratio = fill_ratio.clamp(0.0, 1.0);
         if ratio > 0.001 {
             let fill_rect = Rect::new(bg_rect.x, bg_rect.y, bg_rect.w * ratio, bg_rect.h);
-            self.quads.push(UiQuad { rect: fill_rect, color: fill_color });
+            self.quads.push(UiQuad {
+                rect: fill_rect,
+                color: fill_color,
+            });
         }
     }
 
@@ -191,7 +198,7 @@ impl UiCanvas {
 
             let dx = p[0] - camera_pos[0];
             let dz = p[2] - camera_pos[2];
-            let len = (dx*dx + dz*dz).sqrt().max(0.001);
+            let len = (dx * dx + dz * dz).sqrt().max(0.001);
             let right = [-dz / len * s, 0.0, dx / len * s];
             let up = [0.0, s, 0.0];
 

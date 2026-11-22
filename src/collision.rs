@@ -65,16 +65,22 @@ impl AABB {
 
     /// Check if a point is inside this AABB.
     pub fn contains_point(&self, p: [f32; 3]) -> bool {
-        p[0] >= self.min[0] && p[0] <= self.max[0]
-            && p[1] >= self.min[1] && p[1] <= self.max[1]
-            && p[2] >= self.min[2] && p[2] <= self.max[2]
+        p[0] >= self.min[0]
+            && p[0] <= self.max[0]
+            && p[1] >= self.min[1]
+            && p[1] <= self.max[1]
+            && p[2] >= self.min[2]
+            && p[2] <= self.max[2]
     }
 
     /// Check if this AABB overlaps another.
     pub fn intersects(&self, other: &AABB) -> bool {
-        self.min[0] <= other.max[0] && self.max[0] >= other.min[0]
-            && self.min[1] <= other.max[1] && self.max[1] >= other.min[1]
-            && self.min[2] <= other.max[2] && self.max[2] >= other.min[2]
+        self.min[0] <= other.max[0]
+            && self.max[0] >= other.min[0]
+            && self.min[1] <= other.max[1]
+            && self.max[1] >= other.min[1]
+            && self.min[2] <= other.max[2]
+            && self.max[2] >= other.min[2]
     }
 
     /// Check if this AABB intersects a sphere.
@@ -93,9 +99,13 @@ impl AABB {
 
     /// Expand this AABB to include a point.
     pub fn expand_to(&mut self, p: [f32; 3]) {
-        for i in 0..3 {
-            if p[i] < self.min[i] { self.min[i] = p[i]; }
-            if p[i] > self.max[i] { self.max[i] = p[i]; }
+        for (i, &coord) in p.iter().enumerate() {
+            if coord < self.min[i] {
+                self.min[i] = coord;
+            }
+            if coord > self.max[i] {
+                self.max[i] = coord;
+            }
         }
     }
 
@@ -185,14 +195,17 @@ pub struct RayHit {
 impl Ray {
     /// Create a ray from origin and direction (will be normalized).
     pub fn new(origin: [f32; 3], direction: [f32; 3]) -> Self {
-        let len = (direction[0] * direction[0] + direction[1] * direction[1]
-            + direction[2] * direction[2]).sqrt();
+        let len =
+            (direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]).sqrt();
         let dir = if len > 0.0 {
             [direction[0] / len, direction[1] / len, direction[2] / len]
         } else {
             [0.0, 0.0, -1.0]
         };
-        Self { origin, direction: dir }
+        Self {
+            origin,
+            direction: dir,
+        }
     }
 
     /// Create a ray from cgmath types.
@@ -234,19 +247,33 @@ impl Ray {
                     std::mem::swap(&mut t1, &mut t2);
                     sign = 1.0;
                 }
-                if t1 > tmin { tmin = t1; hit_axis = i; hit_sign = sign; }
-                if t2 < tmax { tmax = t2; }
-                if tmin > tmax { return None; }
+                if t1 > tmin {
+                    tmin = t1;
+                    hit_axis = i;
+                    hit_sign = sign;
+                }
+                if t2 < tmax {
+                    tmax = t2;
+                }
+                if tmin > tmax {
+                    return None;
+                }
             }
         }
 
-        if tmin < 0.0 { return None; }
+        if tmin < 0.0 {
+            return None;
+        }
 
         let point = self.at(tmin);
         let mut normal = [0.0; 3];
         normal[hit_axis] = hit_sign;
 
-        Some(RayHit { t: tmin, point, normal })
+        Some(RayHit {
+            t: tmin,
+            point,
+            normal,
+        })
     }
 
     /// Ray-sphere intersection. Returns `Some(RayHit)` for the nearest hit within `max_dist`.
@@ -262,12 +289,18 @@ impl Ray {
         let b = 2.0 * (oc[0] * self.direction[0] + oc[1] * self.direction[1] + oc[2] * self.direction[2]);
         let c = oc[0] * oc[0] + oc[1] * oc[1] + oc[2] * oc[2] - sphere.radius * sphere.radius;
         let disc = b * b - 4.0 * a * c;
-        if disc < 0.0 { return None; }
+        if disc < 0.0 {
+            return None;
+        }
 
         let sqrt_disc = disc.sqrt();
         let mut t = (-b - sqrt_disc) / (2.0 * a);
-        if t < 0.0 { t = (-b + sqrt_disc) / (2.0 * a); }
-        if t < 0.0 || t > max_dist { return None; }
+        if t < 0.0 {
+            t = (-b + sqrt_disc) / (2.0 * a);
+        }
+        if t < 0.0 || t > max_dist {
+            return None;
+        }
 
         let point = self.at(t);
         let normal = [
@@ -330,12 +363,17 @@ pub struct CollisionWorld {
 }
 
 impl Default for CollisionWorld {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CollisionWorld {
     pub fn new() -> Self {
-        Self { entries: Vec::new(), next_id: 0 }
+        Self {
+            entries: Vec::new(),
+            next_id: 0,
+        }
     }
 
     /// Remove all entries. Call at the start of each frame if rebuilding.
@@ -364,21 +402,34 @@ impl CollisionWorld {
 
     /// Find all colliders containing a point.
     pub fn query_point(&self, p: [f32; 3]) -> Vec<QueryHit> {
-        self.entries.iter()
+        self.entries
+            .iter()
             .filter(|e| e.collider.contains_point(p))
-            .map(|e| QueryHit { id: e.id, tag: e.tag, ray_hit: None })
+            .map(|e| QueryHit {
+                id: e.id,
+                tag: e.tag,
+                ray_hit: None,
+            })
             .collect()
     }
 
     /// Cast a ray and return all hits sorted by distance.
     pub fn query_ray(&self, ray: &Ray, max_dist: f32) -> Vec<QueryHit> {
-        let mut hits: Vec<QueryHit> = self.entries.iter().filter_map(|e| {
-            let ray_hit = match &e.collider {
-                Collider::Box(aabb) => ray.intersects_aabb(aabb, max_dist),
-                Collider::Sphere(s) => ray.intersects_sphere(s, max_dist),
-            };
-            ray_hit.map(|rh| QueryHit { id: e.id, tag: e.tag, ray_hit: Some(rh) })
-        }).collect();
+        let mut hits: Vec<QueryHit> = self
+            .entries
+            .iter()
+            .filter_map(|e| {
+                let ray_hit = match &e.collider {
+                    Collider::Box(aabb) => ray.intersects_aabb(aabb, max_dist),
+                    Collider::Sphere(s) => ray.intersects_sphere(s, max_dist),
+                };
+                ray_hit.map(|rh| QueryHit {
+                    id: e.id,
+                    tag: e.tag,
+                    ray_hit: Some(rh),
+                })
+            })
+            .collect();
         hits.sort_by(|a, b| {
             let ta = a.ray_hit.as_ref().map(|h| h.t).unwrap_or(f32::MAX);
             let tb = b.ray_hit.as_ref().map(|h| h.t).unwrap_or(f32::MAX);
@@ -395,19 +446,29 @@ impl CollisionWorld {
     /// Find all entries whose bounding AABB overlaps a given sphere.
     pub fn query_sphere(&self, center: [f32; 3], radius: f32) -> Vec<QueryHit> {
         let test = SphereCollider::new(center, radius);
-        self.entries.iter().filter(|e| {
-            match &e.collider {
+        self.entries
+            .iter()
+            .filter(|e| match &e.collider {
                 Collider::Box(aabb) => aabb.intersects_sphere(&test),
                 Collider::Sphere(s) => s.intersects(&test),
-            }
-        }).map(|e| QueryHit { id: e.id, tag: e.tag, ray_hit: None }).collect()
+            })
+            .map(|e| QueryHit {
+                id: e.id,
+                tag: e.tag,
+                ray_hit: None,
+            })
+            .collect()
     }
 
     /// Number of entries.
-    pub fn len(&self) -> usize { self.entries.len() }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
 
     /// Check if empty.
-    pub fn is_empty(&self) -> bool { self.entries.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
 }
 
 // ─── Tests ─────────────────────────────────────────────────────────────────

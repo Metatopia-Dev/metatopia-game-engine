@@ -1,14 +1,14 @@
 //! Resource and asset management for the non-Euclidean engine
 
+use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use std::any::{Any, TypeId};
 
 /// Asset loader trait
 pub trait AssetLoader: Send + Sync {
     type Asset: Any + Send + Sync;
-    
+
     fn load(&self, path: &Path) -> Result<Self::Asset, Box<dyn std::error::Error>>;
     fn extensions(&self) -> &[&str];
 }
@@ -27,11 +27,11 @@ impl<T> ResourceHandle<T> {
             data: Arc::new(RwLock::new(data)),
         }
     }
-    
+
     pub fn read(&self) -> std::sync::RwLockReadGuard<'_, T> {
         self.data.read().unwrap()
     }
-    
+
     pub fn write(&self) -> std::sync::RwLockWriteGuard<'_, T> {
         self.data.write().unwrap()
     }
@@ -48,39 +48,29 @@ impl ResourceStorage {
             resources: HashMap::new(),
         }
     }
-    
+
     fn insert<T: Any + Send + Sync + 'static>(&mut self, id: String, resource: T) {
         let type_id = TypeId::of::<T>();
         self.resources
             .entry(type_id)
-            .or_insert_with(HashMap::new)
+            .or_default()
             .insert(id, Box::new(resource));
     }
-    
+
     fn get<T: Any + Send + Sync + 'static>(&self, id: &str) -> Option<&T> {
         let type_id = TypeId::of::<T>();
-        self.resources
-            .get(&type_id)?
-            .get(id)?
-            .downcast_ref::<T>()
+        self.resources.get(&type_id)?.get(id)?.downcast_ref::<T>()
     }
-    
+
     #[allow(dead_code)]
     fn get_mut<T: Any + Send + Sync + 'static>(&mut self, id: &str) -> Option<&mut T> {
         let type_id = TypeId::of::<T>();
-        self.resources
-            .get_mut(&type_id)?
-            .get_mut(id)?
-            .downcast_mut::<T>()
+        self.resources.get_mut(&type_id)?.get_mut(id)?.downcast_mut::<T>()
     }
-    
+
     fn remove<T: Any + Send + Sync + 'static>(&mut self, id: &str) -> Option<Box<T>> {
         let type_id = TypeId::of::<T>();
-        self.resources
-            .get_mut(&type_id)?
-            .remove(id)?
-            .downcast::<T>()
-            .ok()
+        self.resources.get_mut(&type_id)?.remove(id)?.downcast::<T>().ok()
     }
 }
 
@@ -89,6 +79,12 @@ pub struct ResourceManager {
     storage: Arc<RwLock<ResourceStorage>>,
     asset_path: PathBuf,
     loaders: HashMap<String, Box<dyn AssetLoader<Asset = Box<dyn Any + Send + Sync>>>>,
+}
+
+impl Default for ResourceManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ResourceManager {
@@ -100,12 +96,12 @@ impl ResourceManager {
             loaders: HashMap::new(),
         }
     }
-    
+
     /// Set the base asset path
     pub fn set_asset_path(&mut self, path: impl Into<PathBuf>) {
         self.asset_path = path.into();
     }
-    
+
     /// Load a resource from file
     pub fn load<T: Any + Send + Sync + Clone + 'static>(
         &mut self,
@@ -113,25 +109,29 @@ impl ResourceManager {
         path: &str,
     ) -> Result<ResourceHandle<T>, Box<dyn std::error::Error>> {
         let full_path = self.asset_path.join(path);
-        
+
         // Check if already loaded
-        if let Ok(storage) = self.storage.read() {
-            if let Some(resource) = storage.get::<T>(id) {
-                return Ok(ResourceHandle::new(id.to_string(), resource.clone()));
-            }
+        if let Ok(storage) = self.storage.read()
+            && let Some(resource) = storage.get::<T>(id)
+        {
+            return Ok(ResourceHandle::new(id.to_string(), resource.clone()));
         }
-        
+
         // Load from file
-        let extension = full_path.extension()
+        let extension = full_path
+            .extension()
             .and_then(|ext| ext.to_str())
             .ok_or("No file extension")?;
-        
+
         if let Some(loader) = self.loaders.get(extension) {
             let asset = loader.load(&full_path)?;
-            
+
             if let Ok(resource) = asset.downcast::<T>() {
                 let resource = *resource;
-                self.storage.write().unwrap().insert(id.to_string(), resource.clone());
+                self.storage
+                    .write()
+                    .unwrap()
+                    .insert(id.to_string(), resource.clone());
                 Ok(ResourceHandle::new(id.to_string(), resource))
             } else {
                 Err("Type mismatch".into())
@@ -140,25 +140,35 @@ impl ResourceManager {
             Err(format!("No loader for extension: {}", extension).into())
         }
     }
-    
+
     /// Add a resource directly
-    pub fn add<T: Any + Send + Sync + Clone + 'static>(&mut self, id: &str, resource: T) -> ResourceHandle<T> {
-        self.storage.write().unwrap().insert(id.to_string(), resource.clone());
+    pub fn add<T: Any + Send + Sync + Clone + 'static>(
+        &mut self,
+        id: &str,
+        resource: T,
+    ) -> ResourceHandle<T> {
+        self.storage
+            .write()
+            .unwrap()
+            .insert(id.to_string(), resource.clone());
         ResourceHandle::new(id.to_string(), resource)
     }
-    
+
     /// Get a resource by ID
     pub fn get<T: Any + Send + Sync + Clone + 'static>(&self, id: &str) -> Option<ResourceHandle<T>> {
-        self.storage.read().unwrap().get::<T>(id)
+        self.storage
+            .read()
+            .unwrap()
+            .get::<T>(id)
             .cloned()
             .map(|resource| ResourceHandle::new(id.to_string(), resource))
     }
-    
+
     /// Remove a resource
     pub fn remove<T: Any + Send + Sync + 'static>(&mut self, id: &str) -> Option<Box<T>> {
         self.storage.write().unwrap().remove::<T>(id)
     }
-    
+
     /// Check if a resource exists
     pub fn exists<T: Any + Send + Sync + 'static>(&self, id: &str) -> bool {
         self.storage.read().unwrap().get::<T>(id).is_some()

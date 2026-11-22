@@ -8,13 +8,13 @@
 //! - Embedded Rhai Scripting Engine with live hot-reload
 //! - Real-time Play / Edit simulation modes
 
-use metatopia_engine::quickstart::*;
+use cgmath::{InnerSpace, SquareMatrix, Vector3};
 use metatopia_engine::geometry::ProceduralMesh;
-use metatopia_engine::manifold::{Manifold, GeometryType};
+use metatopia_engine::manifold::{GeometryType, Manifold};
 use metatopia_engine::particles::ParticleSystem;
 use metatopia_engine::physics::PhysicsWorld;
+use metatopia_engine::quickstart::*;
 use metatopia_engine::scripting::{ScriptEngine, ScriptEntityState};
-use cgmath::{Vector3, InnerSpace, SquareMatrix};
 
 const SHADER_SRC: &str = include_str!("../shaders/editor.wgsl");
 
@@ -49,7 +49,13 @@ pub struct EditorEntity {
 }
 
 impl EditorEntity {
-    pub fn new(id: u32, name: impl Into<String>, mesh_type: MeshType, pos: [f32; 3], color: [f32; 3]) -> Self {
+    pub fn new(
+        id: u32,
+        name: impl Into<String>,
+        mesh_type: MeshType,
+        pos: [f32; 3],
+        color: [f32; 3],
+    ) -> Self {
         let name_str = name.into();
         Self {
             id,
@@ -138,7 +144,8 @@ impl MetatopiaStudio {
         entities.push(cube);
 
         // 3. Golden Cyber Pillar (Cylinder)
-        let mut pillar = EditorEntity::new(3, "Pillar", MeshType::Cylinder, [4.0, 2.0, -2.0], [1.0, 0.8, 0.1]);
+        let mut pillar =
+            EditorEntity::new(3, "Pillar", MeshType::Cylinder, [4.0, 2.0, -2.0], [1.0, 0.8, 0.1]);
         pillar.scale = [0.8, 2.0, 0.8];
         pillar.metallic = 0.9;
         pillar.roughness = 0.2;
@@ -146,7 +153,13 @@ impl MetatopiaStudio {
         entities.push(pillar);
 
         // 4. Emerald Quantum Sphere
-        let mut sphere = EditorEntity::new(4, "QuantumOrb", MeshType::Sphere, [3.0, 1.2, 3.0], [0.1, 1.0, 0.5]);
+        let mut sphere = EditorEntity::new(
+            4,
+            "QuantumOrb",
+            MeshType::Sphere,
+            [3.0, 1.2, 3.0],
+            [0.1, 1.0, 0.5],
+        );
         sphere.scale = [0.7, 0.7, 0.7];
         sphere.emissive = 1.0;
         let sphere_script = r#"
@@ -163,7 +176,13 @@ impl MetatopiaStudio {
         entities.push(sphere);
 
         // 5. Bio Capsule
-        let mut capsule = EditorEntity::new(5, "BioCapsule", MeshType::Capsule, [0.0, 1.8, -5.0], [0.8, 0.2, 1.0]);
+        let mut capsule = EditorEntity::new(
+            5,
+            "BioCapsule",
+            MeshType::Capsule,
+            [0.0, 1.8, -5.0],
+            [0.8, 0.2, 1.0],
+        );
         capsule.scale = [0.6, 1.5, 0.6];
         capsule.emissive = 1.5;
         capsule.script_preset_name = "Static".into();
@@ -178,7 +197,8 @@ impl MetatopiaStudio {
             script_engine,
             physics_world: PhysicsWorld::new(),
             particle_system: ParticleSystem::new(1000),
-            status_message: "METATOPIA STUDIO 2.0 READY. Press 6 or +PORTAL to spawn Non-Euclidean Portal Pair.".into(),
+            status_message:
+                "METATOPIA STUDIO 2.0 READY. Press 6 or +PORTAL to spawn Non-Euclidean Portal Pair.".into(),
             status_timer: 5.0,
             current_script_preset: 0,
             camera_initialized: false,
@@ -258,9 +278,13 @@ impl MetatopiaStudio {
 
     /// Cycle script presets on selected entity
     pub fn cycle_script_preset(&mut self) {
-        if self.entities.is_empty() { return; }
+        if self.entities.is_empty() {
+            return;
+        }
         let presets = [
-            ("Pulsing Glow", r#"
+            (
+                "Pulsing Glow",
+                r#"
                 fn update(e, dt) {
                     e.rotate(1.5 * dt, 0.8 * dt, 0.0);
                     let t = get_var(e, "t") + dt * 4.0;
@@ -268,8 +292,11 @@ impl MetatopiaStudio {
                     e.set_emissive(sin(t) * 3.0 + 3.0);
                     return e;
                 }
-            "#),
-            ("Hover & Bob", r#"
+            "#,
+            ),
+            (
+                "Hover & Bob",
+                r#"
                 fn update(e, dt) {
                     e.rotate(0.0, 2.5 * dt, 0.0);
                     let t = get_var(e, "t") + dt * 2.5;
@@ -277,16 +304,22 @@ impl MetatopiaStudio {
                     e.set_y(1.5 + sin(t) * 1.2);
                     return e;
                 }
-            "#),
-            ("Color Shift", r#"
+            "#,
+            ),
+            (
+                "Color Shift",
+                r#"
                 fn update(e, dt) {
                     let t = get_var(e, "t") + dt * 2.0;
                     set_var(e, "t", t);
                     e.set_color(sin(t) * 0.5 + 0.5, sin(t + 2.0) * 0.5 + 0.5, sin(t + 4.0) * 0.5 + 0.5);
                     return e;
                 }
-            "#),
-            ("Orbit Center", r#"
+            "#,
+            ),
+            (
+                "Orbit Center",
+                r#"
                 fn update(e, dt) {
                     let t = get_var(e, "t") + dt * 1.5;
                     set_var(e, "t", t);
@@ -295,8 +328,11 @@ impl MetatopiaStudio {
                     e.rotate(3.0 * dt, 0.0, 0.0);
                     return e;
                 }
-            "#),
-            ("Non-Euclidean Portal", r#"
+            "#,
+            ),
+            (
+                "Non-Euclidean Portal",
+                r#"
                 fn update(e, dt) {
                     let t = get_var(e, "t") + dt * 2.0;
                     set_var(e, "t", t);
@@ -305,7 +341,8 @@ impl MetatopiaStudio {
                     e.set_emissive(2.5 + sin(t * 2.0) * 1.0);
                     return e;
                 }
-            "#),
+            "#,
+            ),
             ("None", ""),
         ];
 
@@ -319,7 +356,10 @@ impl MetatopiaStudio {
 
         if !src.is_empty() {
             entity.script_ast = self.script_engine.compile(src).ok();
-            self.set_status(&format!("Attached Script Preset '{}' to {}", preset_name, entity_name));
+            self.set_status(&format!(
+                "Attached Script Preset '{}' to {}",
+                preset_name, entity_name
+            ));
         } else {
             entity.script_ast = None;
             self.set_status(&format!("Cleared Script on {}", entity_name));
@@ -394,11 +434,20 @@ fn get_glyph_bits(c: char) -> [u8; 7] {
         '|' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
         '=' => [0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
         '/' => [0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b00000, 0b00000],
-        _   => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000],
+        _ => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000],
     }
 }
 
-fn push_ui_rect(verts: &mut Vec<GameVertex>, indices: &mut Vec<u32>, min_x: f32, min_y: f32, max_x: f32, max_y: f32, color: [f32; 3], opacity: f32) {
+fn push_ui_rect(
+    verts: &mut Vec<GameVertex>,
+    indices: &mut Vec<u32>,
+    min_x: f32,
+    min_y: f32,
+    max_x: f32,
+    max_y: f32,
+    color: [f32; 3],
+    opacity: f32,
+) {
     let base_idx = verts.len() as u32;
     let pbr = [0.0, 0.0, opacity, -1.0]; // w = -1.0 flags 2D screen UI
     let norm = [0.0, 0.0, 1.0];
@@ -408,10 +457,26 @@ fn push_ui_rect(verts: &mut Vec<GameVertex>, indices: &mut Vec<u32>, min_x: f32,
     verts.push(GameVertex::new([max_x, max_y, 0.0], norm, color, pbr));
     verts.push(GameVertex::new([min_x, max_y, 0.0], norm, color, pbr));
 
-    indices.extend_from_slice(&[base_idx, base_idx + 1, base_idx + 2, base_idx, base_idx + 2, base_idx + 3]);
+    indices.extend_from_slice(&[
+        base_idx,
+        base_idx + 1,
+        base_idx + 2,
+        base_idx,
+        base_idx + 2,
+        base_idx + 3,
+    ]);
 }
 
-fn push_text(verts: &mut Vec<GameVertex>, indices: &mut Vec<u32>, text: &str, start_x: f32, start_y: f32, char_w: f32, char_h: f32, color: [f32; 3]) {
+fn push_text(
+    verts: &mut Vec<GameVertex>,
+    indices: &mut Vec<u32>,
+    text: &str,
+    start_x: f32,
+    start_y: f32,
+    char_w: f32,
+    char_h: f32,
+    color: [f32; 3],
+) {
     let mut cur_x = start_x;
     let pix_w = char_w / 6.0;
     let pix_h = char_h / 8.0;
@@ -480,10 +545,18 @@ impl GameApp for MetatopiaStudio {
             let right = ctx.camera.right();
             let flat_fwd = Vector3::new(fwd.x, 0.0, fwd.z).normalize() * speed;
             let flat_right = right * speed;
-            if ctx.key_held(VirtualKey::KeyW) { ctx.camera.position += flat_fwd; }
-            if ctx.key_held(VirtualKey::KeyS) { ctx.camera.position -= flat_fwd; }
-            if ctx.key_held(VirtualKey::KeyA) { ctx.camera.position -= flat_right; }
-            if ctx.key_held(VirtualKey::KeyD) { ctx.camera.position += flat_right; }
+            if ctx.key_held(VirtualKey::KeyW) {
+                ctx.camera.position += flat_fwd;
+            }
+            if ctx.key_held(VirtualKey::KeyS) {
+                ctx.camera.position -= flat_fwd;
+            }
+            if ctx.key_held(VirtualKey::KeyA) {
+                ctx.camera.position -= flat_right;
+            }
+            if ctx.key_held(VirtualKey::KeyD) {
+                ctx.camera.position += flat_right;
+            }
         }
 
         // 2. Play / Edit Mode Toggle (Spacebar)
@@ -502,15 +575,26 @@ impl GameApp for MetatopiaStudio {
 
         // 3. Mouse Click on UI Buttons & Outliner
         if ctx.mouse_pressed(winit::event::MouseButton::Left) {
-            let (m_ndc_x, m_ndc_y) = self.pixel_to_ndc(ctx.mouse_pos().0, ctx.mouse_pos().1, ctx.resolution.0, ctx.resolution.1);
+            let (m_ndc_x, m_ndc_y) = self.pixel_to_ndc(
+                ctx.mouse_pos().0,
+                ctx.mouse_pos().1,
+                ctx.resolution.0,
+                ctx.resolution.1,
+            );
 
             // Top Bar Buttons
             if m_ndc_y >= 0.85 && m_ndc_y <= 0.97 {
                 // Play / Edit Button
                 if m_ndc_x >= -0.68 && m_ndc_x <= -0.54 {
                     self.mode = match self.mode {
-                        EditorMode::Edit => { self.set_status("▶ PLAY MODE ACTIVATED"); EditorMode::Play }
-                        EditorMode::Play => { self.set_status("⏸ EDIT MODE ACTIVATED"); EditorMode::Edit }
+                        EditorMode::Edit => {
+                            self.set_status("▶ PLAY MODE ACTIVATED");
+                            EditorMode::Play
+                        }
+                        EditorMode::Play => {
+                            self.set_status("⏸ EDIT MODE ACTIVATED");
+                            EditorMode::Edit
+                        }
                     };
                 }
                 // +Cube
@@ -577,18 +661,35 @@ impl GameApp for MetatopiaStudio {
             }
 
             // Right Inspector Transform Buttons
-            if m_ndc_x >= 0.68 && m_ndc_x <= 0.98 && m_ndc_y >= 0.20 && m_ndc_y <= 0.75 && !self.entities.is_empty() {
+            if m_ndc_x >= 0.68
+                && m_ndc_x <= 0.98
+                && m_ndc_y >= 0.20
+                && m_ndc_y <= 0.75
+                && !self.entities.is_empty()
+            {
                 let entity = &mut self.entities[self.selected_index];
                 // Check X/Y/Z +/- clicks
                 if m_ndc_y >= 0.51 && m_ndc_y <= 0.57 {
-                    if m_ndc_x >= 0.82 && m_ndc_x <= 0.88 { entity.pos[0] -= 0.5; }
-                    if m_ndc_x >= 0.90 && m_ndc_x <= 0.96 { entity.pos[0] += 0.5; }
+                    if m_ndc_x >= 0.82 && m_ndc_x <= 0.88 {
+                        entity.pos[0] -= 0.5;
+                    }
+                    if m_ndc_x >= 0.90 && m_ndc_x <= 0.96 {
+                        entity.pos[0] += 0.5;
+                    }
                 } else if m_ndc_y >= 0.41 && m_ndc_y <= 0.47 {
-                    if m_ndc_x >= 0.82 && m_ndc_x <= 0.88 { entity.pos[1] -= 0.5; }
-                    if m_ndc_x >= 0.90 && m_ndc_x <= 0.96 { entity.pos[1] += 0.5; }
+                    if m_ndc_x >= 0.82 && m_ndc_x <= 0.88 {
+                        entity.pos[1] -= 0.5;
+                    }
+                    if m_ndc_x >= 0.90 && m_ndc_x <= 0.96 {
+                        entity.pos[1] += 0.5;
+                    }
                 } else if m_ndc_y >= 0.31 && m_ndc_y <= 0.37 {
-                    if m_ndc_x >= 0.82 && m_ndc_x <= 0.88 { entity.pos[2] -= 0.5; }
-                    if m_ndc_x >= 0.90 && m_ndc_x <= 0.96 { entity.pos[2] += 0.5; }
+                    if m_ndc_x >= 0.82 && m_ndc_x <= 0.88 {
+                        entity.pos[2] -= 0.5;
+                    }
+                    if m_ndc_x >= 0.90 && m_ndc_x <= 0.96 {
+                        entity.pos[2] += 0.5;
+                    }
                 }
                 entity.script_state.pos = entity.pos;
             }
@@ -598,16 +699,33 @@ impl GameApp for MetatopiaStudio {
         if ctx.key_pressed(VirtualKey::Tab) && !self.entities.is_empty() {
             self.selected_index = (self.selected_index + 1) % self.entities.len();
             let name = self.entities[self.selected_index].name.clone();
-            self.set_status(&format!("Selected Entity: '{}' (Index: {})", name, self.selected_index));
+            self.set_status(&format!(
+                "Selected Entity: '{}' (Index: {})",
+                name, self.selected_index
+            ));
         }
 
-        if ctx.key_pressed(VirtualKey::Digit1) { self.spawn_entity(MeshType::Cube, "CyberCube", [0.2, 0.8, 1.0]); }
-        if ctx.key_pressed(VirtualKey::Digit2) { self.spawn_entity(MeshType::Sphere, "NeonSphere", [1.0, 0.2, 0.5]); }
-        if ctx.key_pressed(VirtualKey::Digit3) { self.spawn_entity(MeshType::Cylinder, "PowerPillar", [1.0, 0.9, 0.1]); }
-        if ctx.key_pressed(VirtualKey::Digit4) { self.spawn_entity(MeshType::Torus, "GravityRing", [0.8, 0.2, 1.0]); }
-        if ctx.key_pressed(VirtualKey::Digit5) { self.spawn_entity(MeshType::Capsule, "BioCapsule", [0.1, 1.0, 0.7]); }
-        if ctx.key_pressed(VirtualKey::Digit6) { self.spawn_portal_pair(); }
-        if ctx.key_pressed(VirtualKey::KeyG) { self.cycle_script_preset(); }
+        if ctx.key_pressed(VirtualKey::Digit1) {
+            self.spawn_entity(MeshType::Cube, "CyberCube", [0.2, 0.8, 1.0]);
+        }
+        if ctx.key_pressed(VirtualKey::Digit2) {
+            self.spawn_entity(MeshType::Sphere, "NeonSphere", [1.0, 0.2, 0.5]);
+        }
+        if ctx.key_pressed(VirtualKey::Digit3) {
+            self.spawn_entity(MeshType::Cylinder, "PowerPillar", [1.0, 0.9, 0.1]);
+        }
+        if ctx.key_pressed(VirtualKey::Digit4) {
+            self.spawn_entity(MeshType::Torus, "GravityRing", [0.8, 0.2, 1.0]);
+        }
+        if ctx.key_pressed(VirtualKey::Digit5) {
+            self.spawn_entity(MeshType::Capsule, "BioCapsule", [0.1, 1.0, 0.7]);
+        }
+        if ctx.key_pressed(VirtualKey::Digit6) {
+            self.spawn_portal_pair();
+        }
+        if ctx.key_pressed(VirtualKey::KeyG) {
+            self.cycle_script_preset();
+        }
 
         if ctx.key_pressed(VirtualKey::KeyX) && !self.entities.is_empty() {
             let removed = self.entities.remove(self.selected_index);
@@ -621,14 +739,30 @@ impl GameApp for MetatopiaStudio {
         if !self.entities.is_empty() {
             let entity = &mut self.entities[self.selected_index];
             let move_spd = 6.0 * ctx.dt;
-            if ctx.key_held(VirtualKey::ArrowLeft) { entity.pos[0] -= move_spd; }
-            if ctx.key_held(VirtualKey::ArrowRight) { entity.pos[0] += move_spd; }
-            if ctx.key_held(VirtualKey::ArrowUp) { entity.pos[2] -= move_spd; }
-            if ctx.key_held(VirtualKey::ArrowDown) { entity.pos[2] += move_spd; }
-            if ctx.key_held(VirtualKey::PageUp) { entity.pos[1] += move_spd; }
-            if ctx.key_held(VirtualKey::PageDown) { entity.pos[1] -= move_spd; }
-            if ctx.key_held(VirtualKey::KeyQ) { entity.rot[0] += 2.0 * ctx.dt; }
-            if ctx.key_held(VirtualKey::KeyE) { entity.rot[0] -= 2.0 * ctx.dt; }
+            if ctx.key_held(VirtualKey::ArrowLeft) {
+                entity.pos[0] -= move_spd;
+            }
+            if ctx.key_held(VirtualKey::ArrowRight) {
+                entity.pos[0] += move_spd;
+            }
+            if ctx.key_held(VirtualKey::ArrowUp) {
+                entity.pos[2] -= move_spd;
+            }
+            if ctx.key_held(VirtualKey::ArrowDown) {
+                entity.pos[2] += move_spd;
+            }
+            if ctx.key_held(VirtualKey::PageUp) {
+                entity.pos[1] += move_spd;
+            }
+            if ctx.key_held(VirtualKey::PageDown) {
+                entity.pos[1] -= move_spd;
+            }
+            if ctx.key_held(VirtualKey::KeyQ) {
+                entity.rot[0] += 2.0 * ctx.dt;
+            }
+            if ctx.key_held(VirtualKey::KeyE) {
+                entity.rot[0] -= 2.0 * ctx.dt;
+            }
 
             // Sync script state
             entity.script_state.pos = entity.pos;
@@ -655,7 +789,9 @@ impl GameApp for MetatopiaStudio {
         if self.mode == EditorMode::Play {
             for entity in &mut self.entities {
                 if let Some(ast) = &entity.script_ast {
-                    let _ = self.script_engine.execute_update(ast, &mut entity.script_state, ctx.dt);
+                    let _ = self
+                        .script_engine
+                        .execute_update(ast, &mut entity.script_state, ctx.dt);
                     entity.pos = entity.script_state.pos;
                     entity.rot = entity.script_state.rot;
                     entity.color = entity.script_state.color;
@@ -685,9 +821,16 @@ impl GameApp for MetatopiaStudio {
         let (plane_v, plane_i) = ProceduralMesh::plane(100.0, 100.0, 20, 20, [0.15, 0.18, 0.22]);
         let base = verts.len() as u32;
         for v in plane_v {
-            verts.push(GameVertex::new(v.position, v.normal, v.color, [0.1, 0.8, 0.0, 0.0]));
+            verts.push(GameVertex::new(
+                v.position,
+                v.normal,
+                v.color,
+                [0.1, 0.8, 0.0, 0.0],
+            ));
         }
-        for idx in plane_i { indices.push(base + idx); }
+        for idx in plane_i {
+            indices.push(base + idx);
+        }
 
         // Render Scene 3D Entities
         for entity in &self.entities {
@@ -699,13 +842,22 @@ impl GameApp for MetatopiaStudio {
                     let mut c_v = Vec::new();
                     let mut c_i = Vec::new();
                     let corners = [
-                        [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
-                        [-hx, -hy,  hz], [hx, -hy,  hz], [hx, hy,  hz], [-hx, hy,  hz],
+                        [-hx, -hy, -hz],
+                        [hx, -hy, -hz],
+                        [hx, hy, -hz],
+                        [-hx, hy, -hz],
+                        [-hx, -hy, hz],
+                        [hx, -hy, hz],
+                        [hx, hy, hz],
+                        [-hx, hy, hz],
                     ];
                     let faces = [
-                        (0, 1, 2, 3, [0.0, 0.0, -1.0]), (5, 4, 7, 6, [0.0, 0.0, 1.0]),
-                        (4, 0, 3, 7, [-1.0, 0.0, 0.0]), (1, 5, 6, 2, [1.0, 0.0, 0.0]),
-                        (3, 2, 6, 7, [0.0, 1.0, 0.0]),  (4, 5, 1, 0, [0.0, -1.0, 0.0]),
+                        (0, 1, 2, 3, [0.0, 0.0, -1.0]),
+                        (5, 4, 7, 6, [0.0, 0.0, 1.0]),
+                        (4, 0, 3, 7, [-1.0, 0.0, 0.0]),
+                        (1, 5, 6, 2, [1.0, 0.0, 0.0]),
+                        (3, 2, 6, 7, [0.0, 1.0, 0.0]),
+                        (4, 5, 1, 0, [0.0, -1.0, 0.0]),
                     ];
                     for &(a, b, c, d, norm) in &faces {
                         let f_base = c_v.len() as u32;
@@ -713,26 +865,40 @@ impl GameApp for MetatopiaStudio {
                         c_v.push(GameVertex::colored(corners[b], norm, entity.color));
                         c_v.push(GameVertex::colored(corners[c], norm, entity.color));
                         c_v.push(GameVertex::colored(corners[d], norm, entity.color));
-                        c_i.extend_from_slice(&[f_base, f_base + 1, f_base + 2, f_base, f_base + 2, f_base + 3]);
+                        c_i.extend_from_slice(&[
+                            f_base,
+                            f_base + 1,
+                            f_base + 2,
+                            f_base,
+                            f_base + 2,
+                            f_base + 3,
+                        ]);
                     }
                     (c_v, c_i)
                 }
-                MeshType::Sphere => {
-                    ProceduralMesh::capsule(entity.scale[0] * 0.5, 0.01, 8, 16, entity.color)
-                }
+                MeshType::Sphere => ProceduralMesh::capsule(entity.scale[0] * 0.5, 0.01, 8, 16, entity.color),
                 MeshType::Cylinder => {
                     ProceduralMesh::cylinder(entity.scale[0] * 0.5, entity.scale[1], 16, entity.color)
                 }
-                MeshType::Torus => {
-                    ProceduralMesh::torus(entity.scale[0] * 0.8, entity.scale[0] * 0.25, 24, 12, entity.color)
-                }
+                MeshType::Torus => ProceduralMesh::torus(
+                    entity.scale[0] * 0.8,
+                    entity.scale[0] * 0.25,
+                    24,
+                    12,
+                    entity.color,
+                ),
                 MeshType::Capsule => {
                     ProceduralMesh::capsule(entity.scale[0] * 0.4, entity.scale[1], 8, 16, entity.color)
                 }
             };
 
             let base_offset = verts.len() as u32;
-            let pbr = [entity.metallic, entity.roughness, entity.emissive, entity.id as f32];
+            let pbr = [
+                entity.metallic,
+                entity.roughness,
+                entity.emissive,
+                entity.id as f32,
+            ];
 
             let cos_yaw = entity.rot[0].cos();
             let sin_yaw = entity.rot[0].sin();
@@ -769,44 +935,106 @@ impl GameApp for MetatopiaStudio {
             let (x_v, x_i) = ProceduralMesh::cylinder(g_rad, g_len, 8, [1.0, 0.1, 0.1]);
             let x_base = verts.len() as u32;
             for v in x_v {
-                let pos = [ep[0] + v.position[1] + g_len * 0.5, ep[1] + v.position[0], ep[2] + v.position[2]];
-                verts.push(GameVertex::new(pos, [1.0, 0.0, 0.0], [1.0, 0.1, 0.1], [0.0, 0.2, 2.0, 0.0]));
+                let pos = [
+                    ep[0] + v.position[1] + g_len * 0.5,
+                    ep[1] + v.position[0],
+                    ep[2] + v.position[2],
+                ];
+                verts.push(GameVertex::new(
+                    pos,
+                    [1.0, 0.0, 0.0],
+                    [1.0, 0.1, 0.1],
+                    [0.0, 0.2, 2.0, 0.0],
+                ));
             }
-            for idx in x_i { indices.push(x_base + idx); }
+            for idx in x_i {
+                indices.push(x_base + idx);
+            }
 
             // Y Axis (Green)
             let (y_v, y_i) = ProceduralMesh::cylinder(g_rad, g_len, 8, [0.1, 1.0, 0.2]);
             let y_base = verts.len() as u32;
             for v in y_v {
-                let pos = [ep[0] + v.position[0], ep[1] + v.position[1] + g_len * 0.5, ep[2] + v.position[2]];
-                verts.push(GameVertex::new(pos, [0.0, 1.0, 0.0], [0.1, 1.0, 0.2], [0.0, 0.2, 2.0, 0.0]));
+                let pos = [
+                    ep[0] + v.position[0],
+                    ep[1] + v.position[1] + g_len * 0.5,
+                    ep[2] + v.position[2],
+                ];
+                verts.push(GameVertex::new(
+                    pos,
+                    [0.0, 1.0, 0.0],
+                    [0.1, 1.0, 0.2],
+                    [0.0, 0.2, 2.0, 0.0],
+                ));
             }
-            for idx in y_i { indices.push(y_base + idx); }
+            for idx in y_i {
+                indices.push(y_base + idx);
+            }
 
             // Z Axis (Blue)
             let (z_v, z_i) = ProceduralMesh::cylinder(g_rad, g_len, 8, [0.2, 0.4, 1.0]);
             let z_base = verts.len() as u32;
             for v in z_v {
-                let pos = [ep[0] + v.position[0], ep[1] + v.position[2], ep[2] + v.position[1] + g_len * 0.5];
-                verts.push(GameVertex::new(pos, [0.0, 0.0, 1.0], [0.2, 0.4, 1.0], [0.0, 0.2, 2.0, 0.0]));
+                let pos = [
+                    ep[0] + v.position[0],
+                    ep[1] + v.position[2],
+                    ep[2] + v.position[1] + g_len * 0.5,
+                ];
+                verts.push(GameVertex::new(
+                    pos,
+                    [0.0, 0.0, 1.0],
+                    [0.2, 0.4, 1.0],
+                    [0.0, 0.2, 2.0, 0.0],
+                ));
             }
-            for idx in z_i { indices.push(z_base + idx); }
+            for idx in z_i {
+                indices.push(z_base + idx);
+            }
         }
 
         // Particle Mesh
         let (p_v, p_i) = self.particle_system.build_mesh();
         let p_base = verts.len() as u32;
         verts.extend(p_v);
-        for idx in p_i { indices.push(p_base + idx); }
+        for idx in p_i {
+            indices.push(p_base + idx);
+        }
 
         // ── 2. 2D Visual Studio UI Overlay & Text Rasterizer ────────────────
 
         // A. Top Menu / Toolbar Background Panel
-        push_ui_rect(&mut verts, &mut indices, -1.0, 0.84, 1.0, 1.0, [0.06, 0.07, 0.09], 0.95);
-        push_ui_rect(&mut verts, &mut indices, -1.0, 0.835, 1.0, 0.84, [0.18, 0.22, 0.30], 1.0); // Bottom border
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -1.0,
+            0.84,
+            1.0,
+            1.0,
+            [0.06, 0.07, 0.09],
+            0.95,
+        );
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -1.0,
+            0.835,
+            1.0,
+            0.84,
+            [0.18, 0.22, 0.30],
+            1.0,
+        ); // Bottom border
 
         // Studio Title
-        push_text(&mut verts, &mut indices, "METATOPIA STUDIO v2.0", -0.98, 0.95, 0.016, 0.030, [0.0, 0.9, 1.0]);
+        push_text(
+            &mut verts,
+            &mut indices,
+            "METATOPIA STUDIO v2.0",
+            -0.98,
+            0.95,
+            0.016,
+            0.030,
+            [0.0, 0.9, 1.0],
+        );
 
         // Play / Edit Mode Button (Green for Play, Orange for Edit)
         let (mode_bg, mode_label) = match self.mode {
@@ -814,132 +1042,652 @@ impl GameApp for MetatopiaStudio {
             EditorMode::Play => ([0.1, 0.8, 0.3], "[PLAY]"),
         };
         push_ui_rect(&mut verts, &mut indices, -0.68, 0.86, -0.54, 0.97, mode_bg, 0.9);
-        push_text(&mut verts, &mut indices, mode_label, -0.66, 0.89, 0.016, 0.030, [1.0, 1.0, 1.0]);
+        push_text(
+            &mut verts,
+            &mut indices,
+            mode_label,
+            -0.66,
+            0.89,
+            0.016,
+            0.030,
+            [1.0, 1.0, 1.0],
+        );
 
         // Primitive Spawn Buttons
-        push_ui_rect(&mut verts, &mut indices, -0.52, 0.86, -0.42, 0.97, [0.12, 0.16, 0.24], 0.9);
-        push_text(&mut verts, &mut indices, "+CUBE", -0.51, 0.89, 0.014, 0.026, [0.2, 0.8, 1.0]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.52,
+            0.86,
+            -0.42,
+            0.97,
+            [0.12, 0.16, 0.24],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "+CUBE",
+            -0.51,
+            0.89,
+            0.014,
+            0.026,
+            [0.2, 0.8, 1.0],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, -0.40, 0.86, -0.28, 0.97, [0.12, 0.16, 0.24], 0.9);
-        push_text(&mut verts, &mut indices, "+SPHERE", -0.39, 0.89, 0.014, 0.026, [1.0, 0.3, 0.6]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.40,
+            0.86,
+            -0.28,
+            0.97,
+            [0.12, 0.16, 0.24],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "+SPHERE",
+            -0.39,
+            0.89,
+            0.014,
+            0.026,
+            [1.0, 0.3, 0.6],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, -0.26, 0.86, -0.16, 0.97, [0.12, 0.16, 0.24], 0.9);
-        push_text(&mut verts, &mut indices, "+CYL", -0.24, 0.89, 0.014, 0.026, [1.0, 0.8, 0.1]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.26,
+            0.86,
+            -0.16,
+            0.97,
+            [0.12, 0.16, 0.24],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "+CYL",
+            -0.24,
+            0.89,
+            0.014,
+            0.026,
+            [1.0, 0.8, 0.1],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, -0.14, 0.86, -0.04, 0.97, [0.12, 0.16, 0.24], 0.9);
-        push_text(&mut verts, &mut indices, "+TORUS", -0.13, 0.89, 0.014, 0.026, [0.8, 0.2, 1.0]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.14,
+            0.86,
+            -0.04,
+            0.97,
+            [0.12, 0.16, 0.24],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "+TORUS",
+            -0.13,
+            0.89,
+            0.014,
+            0.026,
+            [0.8, 0.2, 1.0],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, -0.02, 0.86, 0.08, 0.97, [0.12, 0.16, 0.24], 0.9);
-        push_text(&mut verts, &mut indices, "+CAP", 0.00, 0.89, 0.014, 0.026, [0.1, 1.0, 0.7]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.02,
+            0.86,
+            0.08,
+            0.97,
+            [0.12, 0.16, 0.24],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "+CAP",
+            0.00,
+            0.89,
+            0.014,
+            0.026,
+            [0.1, 1.0, 0.7],
+        );
 
         // Script Cycle & Hot-Reload Buttons
-        push_ui_rect(&mut verts, &mut indices, 0.12, 0.86, 0.28, 0.97, [0.35, 0.12, 0.55], 0.9);
-        push_text(&mut verts, &mut indices, "[SCRIPT]", 0.14, 0.89, 0.014, 0.026, [1.0, 0.8, 1.0]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            0.12,
+            0.86,
+            0.28,
+            0.97,
+            [0.35, 0.12, 0.55],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "[SCRIPT]",
+            0.14,
+            0.89,
+            0.014,
+            0.026,
+            [1.0, 0.8, 1.0],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, 0.30, 0.86, 0.44, 0.97, [0.1, 0.45, 0.7], 0.9);
-        push_text(&mut verts, &mut indices, "[RELOAD]", 0.32, 0.89, 0.014, 0.026, [1.0, 1.0, 1.0]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            0.30,
+            0.86,
+            0.44,
+            0.97,
+            [0.1, 0.45, 0.7],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "[RELOAD]",
+            0.32,
+            0.89,
+            0.014,
+            0.026,
+            [1.0, 1.0, 1.0],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, 0.46, 0.86, 0.58, 0.97, [0.6, 0.15, 0.15], 0.9);
-        push_text(&mut verts, &mut indices, "[DEL X]", 0.48, 0.89, 0.014, 0.026, [1.0, 1.0, 1.0]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            0.46,
+            0.86,
+            0.58,
+            0.97,
+            [0.6, 0.15, 0.15],
+            0.9,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "[DEL X]",
+            0.48,
+            0.89,
+            0.014,
+            0.026,
+            [1.0, 1.0, 1.0],
+        );
 
-        push_ui_rect(&mut verts, &mut indices, 0.60, 0.86, 0.76, 0.97, [0.05, 0.45, 0.55], 0.95);
-        push_text(&mut verts, &mut indices, "+PORTAL", 0.615, 0.89, 0.014, 0.026, [0.0, 0.98, 1.0]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            0.60,
+            0.86,
+            0.76,
+            0.97,
+            [0.05, 0.45, 0.55],
+            0.95,
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "+PORTAL",
+            0.615,
+            0.89,
+            0.014,
+            0.026,
+            [0.0, 0.98, 1.0],
+        );
 
         // B. Left Scene Outliner Panel
-        push_ui_rect(&mut verts, &mut indices, -0.98, -0.60, -0.68, 0.80, [0.06, 0.07, 0.10], 0.92);
-        push_ui_rect(&mut verts, &mut indices, -0.98, 0.74, -0.68, 0.80, [0.14, 0.18, 0.25], 1.0); // Outliner Header
-        push_text(&mut verts, &mut indices, "SCENE HIERARCHY", -0.96, 0.755, 0.014, 0.025, [1.0, 0.8, 0.2]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.98,
+            -0.60,
+            -0.68,
+            0.80,
+            [0.06, 0.07, 0.10],
+            0.92,
+        );
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.98,
+            0.74,
+            -0.68,
+            0.80,
+            [0.14, 0.18, 0.25],
+            1.0,
+        ); // Outliner Header
+        push_text(
+            &mut verts,
+            &mut indices,
+            "SCENE HIERARCHY",
+            -0.96,
+            0.755,
+            0.014,
+            0.025,
+            [1.0, 0.8, 0.2],
+        );
 
         // Outliner entity rows
         for (i, entity) in self.entities.iter().enumerate().take(7) {
             let row_top = 0.72 - (i as f32 * 0.08);
             let row_bot = row_top - 0.065;
             let is_selected = i == self.selected_index;
-            let row_color = if is_selected { [0.2, 0.4, 0.7] } else { [0.10, 0.12, 0.16] };
+            let row_color = if is_selected {
+                [0.2, 0.4, 0.7]
+            } else {
+                [0.10, 0.12, 0.16]
+            };
             let opacity = if is_selected { 0.95 } else { 0.7 };
 
-            push_ui_rect(&mut verts, &mut indices, -0.96, row_bot, -0.70, row_top, row_color, opacity);
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                -0.96,
+                row_bot,
+                -0.70,
+                row_top,
+                row_color,
+                opacity,
+            );
             // Color marker dot on the left
-            push_ui_rect(&mut verts, &mut indices, -0.955, row_bot + 0.015, -0.935, row_top - 0.015, entity.color, 1.0);
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                -0.955,
+                row_bot + 0.015,
+                -0.935,
+                row_top - 0.015,
+                entity.color,
+                1.0,
+            );
 
             // Row Label
             let label = format!("{}. {}", i + 1, entity.name);
-            let label_col = if is_selected { [1.0, 1.0, 0.2] } else { [0.8, 0.85, 0.9] };
-            push_text(&mut verts, &mut indices, &label, -0.92, row_bot + 0.015, 0.012, 0.022, label_col);
+            let label_col = if is_selected {
+                [1.0, 1.0, 0.2]
+            } else {
+                [0.8, 0.85, 0.9]
+            };
+            push_text(
+                &mut verts,
+                &mut indices,
+                &label,
+                -0.92,
+                row_bot + 0.015,
+                0.012,
+                0.022,
+                label_col,
+            );
         }
 
         // C. Right Property Inspector Panel
-        push_ui_rect(&mut verts, &mut indices, 0.68, -0.60, 0.98, 0.80, [0.06, 0.07, 0.10], 0.92);
-        push_ui_rect(&mut verts, &mut indices, 0.68, 0.74, 0.98, 0.80, [0.14, 0.18, 0.25], 1.0); // Inspector Header
-        push_text(&mut verts, &mut indices, "ENTITY INSPECTOR", 0.70, 0.755, 0.014, 0.025, [1.0, 0.8, 0.2]);
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            0.68,
+            -0.60,
+            0.98,
+            0.80,
+            [0.06, 0.07, 0.10],
+            0.92,
+        );
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            0.68,
+            0.74,
+            0.98,
+            0.80,
+            [0.14, 0.18, 0.25],
+            1.0,
+        ); // Inspector Header
+        push_text(
+            &mut verts,
+            &mut indices,
+            "ENTITY INSPECTOR",
+            0.70,
+            0.755,
+            0.014,
+            0.025,
+            [1.0, 0.8, 0.2],
+        );
 
         if !self.entities.is_empty() {
             let selected = &self.entities[self.selected_index];
             let name_label = format!("NAME: {}", selected.name);
-            push_text(&mut verts, &mut indices, &name_label, 0.70, 0.70, 0.013, 0.024, [0.0, 0.9, 1.0]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &name_label,
+                0.70,
+                0.70,
+                0.013,
+                0.024,
+                [0.0, 0.9, 1.0],
+            );
 
             // Entity Color Swatch Preview
-            push_ui_rect(&mut verts, &mut indices, 0.70, 0.61, 0.96, 0.67, selected.color, 1.0);
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.70,
+                0.61,
+                0.96,
+                0.67,
+                selected.color,
+                1.0,
+            );
 
             // Transform Labels & Buttons
             let px_label = format!("X: {:.1}", selected.pos[0]);
             let py_label = format!("Y: {:.1}", selected.pos[1]);
             let pz_label = format!("Z: {:.1}", selected.pos[2]);
 
-            push_text(&mut verts, &mut indices, &px_label, 0.70, 0.53, 0.012, 0.022, [1.0, 0.6, 0.6]);
-            push_ui_rect(&mut verts, &mut indices, 0.82, 0.51, 0.88, 0.57, [0.6, 0.2, 0.2], 0.9);
-            push_text(&mut verts, &mut indices, "X-", 0.835, 0.525, 0.012, 0.022, [1.0, 1.0, 1.0]);
-            push_ui_rect(&mut verts, &mut indices, 0.90, 0.51, 0.96, 0.57, [0.6, 0.2, 0.2], 0.9);
-            push_text(&mut verts, &mut indices, "X+", 0.915, 0.525, 0.012, 0.022, [1.0, 1.0, 1.0]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &px_label,
+                0.70,
+                0.53,
+                0.012,
+                0.022,
+                [1.0, 0.6, 0.6],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.82,
+                0.51,
+                0.88,
+                0.57,
+                [0.6, 0.2, 0.2],
+                0.9,
+            );
+            push_text(
+                &mut verts,
+                &mut indices,
+                "X-",
+                0.835,
+                0.525,
+                0.012,
+                0.022,
+                [1.0, 1.0, 1.0],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.90,
+                0.51,
+                0.96,
+                0.57,
+                [0.6, 0.2, 0.2],
+                0.9,
+            );
+            push_text(
+                &mut verts,
+                &mut indices,
+                "X+",
+                0.915,
+                0.525,
+                0.012,
+                0.022,
+                [1.0, 1.0, 1.0],
+            );
 
-            push_text(&mut verts, &mut indices, &py_label, 0.70, 0.43, 0.012, 0.022, [0.6, 1.0, 0.6]);
-            push_ui_rect(&mut verts, &mut indices, 0.82, 0.41, 0.88, 0.47, [0.2, 0.6, 0.2], 0.9);
-            push_text(&mut verts, &mut indices, "Y-", 0.835, 0.425, 0.012, 0.022, [1.0, 1.0, 1.0]);
-            push_ui_rect(&mut verts, &mut indices, 0.90, 0.41, 0.96, 0.47, [0.2, 0.6, 0.2], 0.9);
-            push_text(&mut verts, &mut indices, "Y+", 0.915, 0.425, 0.012, 0.022, [1.0, 1.0, 1.0]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &py_label,
+                0.70,
+                0.43,
+                0.012,
+                0.022,
+                [0.6, 1.0, 0.6],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.82,
+                0.41,
+                0.88,
+                0.47,
+                [0.2, 0.6, 0.2],
+                0.9,
+            );
+            push_text(
+                &mut verts,
+                &mut indices,
+                "Y-",
+                0.835,
+                0.425,
+                0.012,
+                0.022,
+                [1.0, 1.0, 1.0],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.90,
+                0.41,
+                0.96,
+                0.47,
+                [0.2, 0.6, 0.2],
+                0.9,
+            );
+            push_text(
+                &mut verts,
+                &mut indices,
+                "Y+",
+                0.915,
+                0.425,
+                0.012,
+                0.022,
+                [1.0, 1.0, 1.0],
+            );
 
-            push_text(&mut verts, &mut indices, &pz_label, 0.70, 0.33, 0.012, 0.022, [0.6, 0.7, 1.0]);
-            push_ui_rect(&mut verts, &mut indices, 0.82, 0.31, 0.88, 0.37, [0.2, 0.3, 0.7], 0.9);
-            push_text(&mut verts, &mut indices, "Z-", 0.835, 0.325, 0.012, 0.022, [1.0, 1.0, 1.0]);
-            push_ui_rect(&mut verts, &mut indices, 0.90, 0.31, 0.96, 0.37, [0.2, 0.3, 0.7], 0.9);
-            push_text(&mut verts, &mut indices, "Z+", 0.915, 0.325, 0.012, 0.022, [1.0, 1.0, 1.0]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &pz_label,
+                0.70,
+                0.33,
+                0.012,
+                0.022,
+                [0.6, 0.7, 1.0],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.82,
+                0.31,
+                0.88,
+                0.37,
+                [0.2, 0.3, 0.7],
+                0.9,
+            );
+            push_text(
+                &mut verts,
+                &mut indices,
+                "Z-",
+                0.835,
+                0.325,
+                0.012,
+                0.022,
+                [1.0, 1.0, 1.0],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.90,
+                0.31,
+                0.96,
+                0.37,
+                [0.2, 0.3, 0.7],
+                0.9,
+            );
+            push_text(
+                &mut verts,
+                &mut indices,
+                "Z+",
+                0.915,
+                0.325,
+                0.012,
+                0.022,
+                [1.0, 1.0, 1.0],
+            );
 
             // Attached Script Box
-            push_text(&mut verts, &mut indices, "RHAI SCRIPT:", 0.70, 0.24, 0.013, 0.024, [0.8, 0.5, 1.0]);
-            push_ui_rect(&mut verts, &mut indices, 0.70, 0.12, 0.96, 0.22, [0.15, 0.10, 0.22], 0.9);
+            push_text(
+                &mut verts,
+                &mut indices,
+                "RHAI SCRIPT:",
+                0.70,
+                0.24,
+                0.013,
+                0.024,
+                [0.8, 0.5, 1.0],
+            );
+            push_ui_rect(
+                &mut verts,
+                &mut indices,
+                0.70,
+                0.12,
+                0.96,
+                0.22,
+                [0.15, 0.10, 0.22],
+                0.9,
+            );
             let script_label = format!("> {}", selected.script_preset_name);
-            push_text(&mut verts, &mut indices, &script_label, 0.72, 0.15, 0.012, 0.022, [1.0, 0.8, 0.2]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &script_label,
+                0.72,
+                0.15,
+                0.012,
+                0.022,
+                [1.0, 0.8, 0.2],
+            );
 
             // Non-Euclidean Manifold & Curvature Inspector Readout
             let chart_label = format!(
                 "CHART: {} | K: {:.2}",
-                selected.script_state.chart_id,
-                selected.script_state.curvature_k
+                selected.script_state.chart_id, selected.script_state.curvature_k
             );
-            push_text(&mut verts, &mut indices, &chart_label, 0.70, 0.04, 0.012, 0.021, [0.0, 0.95, 1.0]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &chart_label,
+                0.70,
+                0.04,
+                0.012,
+                0.021,
+                [0.0, 0.95, 1.0],
+            );
             let chir_label = format!(
                 "CHIRALITY: {} | PORTALS: {}",
                 selected.script_state.chirality,
                 self.manifold.portals().count()
             );
-            push_text(&mut verts, &mut indices, &chir_label, 0.70, -0.04, 0.011, 0.020, [1.0, 0.4, 0.85]);
+            push_text(
+                &mut verts,
+                &mut indices,
+                &chir_label,
+                0.70,
+                -0.04,
+                0.011,
+                0.020,
+                [1.0, 0.4, 0.85],
+            );
         }
 
         // D. Bottom Script Console & Status Bar Panel
-        push_ui_rect(&mut verts, &mut indices, -0.98, -0.96, 0.98, -0.65, [0.05, 0.06, 0.08], 0.95);
-        push_ui_rect(&mut verts, &mut indices, -0.98, -0.66, 0.98, -0.65, [0.18, 0.22, 0.30], 1.0); // Border
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.98,
+            -0.96,
+            0.98,
+            -0.65,
+            [0.05, 0.06, 0.08],
+            0.95,
+        );
+        push_ui_rect(
+            &mut verts,
+            &mut indices,
+            -0.98,
+            -0.66,
+            0.98,
+            -0.65,
+            [0.18, 0.22, 0.30],
+            1.0,
+        ); // Border
 
         // Script IDE Header
-        push_text(&mut verts, &mut indices, "RHAI SCRIPT IDE & CONSOLE (HOT-RELOAD ON R):", -0.96, -0.63, 0.013, 0.024, [0.0, 0.9, 1.0]);
+        push_text(
+            &mut verts,
+            &mut indices,
+            "RHAI SCRIPT IDE & CONSOLE (HOT-RELOAD ON R):",
+            -0.96,
+            -0.63,
+            0.013,
+            0.024,
+            [0.0, 0.9, 1.0],
+        );
 
         // Code Preview Line 1 & 2
-        push_text(&mut verts, &mut indices, "1 | FN UPDATE(ENTITY, DT) {", -0.96, -0.73, 0.012, 0.022, [0.7, 0.75, 0.8]);
-        push_text(&mut verts, &mut indices, "2 |   ENTITY.SET_CURVATURE(-1.0); ENTITY.MOBIUS_STEP(0.05, 0.0);", -0.96, -0.80, 0.012, 0.022, [0.9, 0.8, 0.2]);
-        push_text(&mut verts, &mut indices, "3 |   RETURN ENTITY; }", -0.96, -0.87, 0.012, 0.022, [0.7, 0.75, 0.8]);
+        push_text(
+            &mut verts,
+            &mut indices,
+            "1 | FN UPDATE(ENTITY, DT) {",
+            -0.96,
+            -0.73,
+            0.012,
+            0.022,
+            [0.7, 0.75, 0.8],
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "2 |   ENTITY.SET_CURVATURE(-1.0); ENTITY.MOBIUS_STEP(0.05, 0.0);",
+            -0.96,
+            -0.80,
+            0.012,
+            0.022,
+            [0.9, 0.8, 0.2],
+        );
+        push_text(
+            &mut verts,
+            &mut indices,
+            "3 |   RETURN ENTITY; }",
+            -0.96,
+            -0.87,
+            0.012,
+            0.022,
+            [0.7, 0.75, 0.8],
+        );
 
         // Live Console Log
         let log_text = format!("[LOG]: {}", self.status_message);
-        push_text(&mut verts, &mut indices, &log_text, -0.96, -0.94, 0.012, 0.020, [0.2, 1.0, 0.5]);
+        push_text(
+            &mut verts,
+            &mut indices,
+            &log_text,
+            -0.96,
+            -0.94,
+            0.012,
+            0.020,
+            [0.2, 1.0, 0.5],
+        );
 
         (verts, indices)
     }

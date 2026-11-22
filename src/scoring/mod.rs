@@ -118,16 +118,24 @@ impl ScoreTracker {
     }
 
     /// Current score
-    pub fn score(&self) -> u32 { self.score }
+    pub fn score(&self) -> u32 {
+        self.score
+    }
 
     /// Session high score
-    pub fn high_score(&self) -> u32 { self.high_score }
+    pub fn high_score(&self) -> u32 {
+        self.high_score
+    }
 
     /// Current combo count
-    pub fn combo_count(&self) -> u32 { self.combo_count }
+    pub fn combo_count(&self) -> u32 {
+        self.combo_count
+    }
 
     /// Remaining combo timer
-    pub fn combo_timer(&self) -> f32 { self.combo_timer }
+    pub fn combo_timer(&self) -> f32 {
+        self.combo_timer
+    }
 
     /// Current effective multiplier
     pub fn multiplier(&self) -> u32 {

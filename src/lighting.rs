@@ -30,7 +30,12 @@ pub struct PointLight {
 
 impl PointLight {
     pub fn new(pos: [f32; 3], color: [f32; 3], intensity: f32, radius: f32) -> Self {
-        Self { pos, color, intensity, radius }
+        Self {
+            pos,
+            color,
+            intensity,
+            radius,
+        }
     }
 
     pub fn to_gpu(&self) -> GpuLight {
@@ -56,13 +61,31 @@ pub struct SpotLight {
 }
 
 impl SpotLight {
-    pub fn new(pos: [f32; 3], dir: [f32; 3], color: [f32; 3], intensity: f32, range: f32, inner_rad: f32, outer_rad: f32) -> Self {
-        Self { pos, dir, color, intensity, range, inner_angle_rad: inner_rad, outer_angle_rad: outer_rad }
+    pub fn new(
+        pos: [f32; 3],
+        dir: [f32; 3],
+        color: [f32; 3],
+        intensity: f32,
+        range: f32,
+        inner_rad: f32,
+        outer_rad: f32,
+    ) -> Self {
+        Self {
+            pos,
+            dir,
+            color,
+            intensity,
+            range,
+            inner_angle_rad: inner_rad,
+            outer_angle_rad: outer_rad,
+        }
     }
 
     pub fn to_gpu(&self) -> GpuLight {
-        let len = (self.dir[0]*self.dir[0] + self.dir[1]*self.dir[1] + self.dir[2]*self.dir[2]).sqrt().max(0.001);
-        let norm_dir = [self.dir[0]/len, self.dir[1]/len, self.dir[2]/len];
+        let len = (self.dir[0] * self.dir[0] + self.dir[1] * self.dir[1] + self.dir[2] * self.dir[2])
+            .sqrt()
+            .max(0.001);
+        let norm_dir = [self.dir[0] / len, self.dir[1] / len, self.dir[2] / len];
         GpuLight {
             pos_type: [self.pos[0], self.pos[1], self.pos[2], 1.0],
             color_intensity: [self.color[0], self.color[1], self.color[2], self.intensity],
@@ -82,12 +105,18 @@ pub struct DirectionalLight {
 
 impl DirectionalLight {
     pub fn new(dir: [f32; 3], color: [f32; 3], intensity: f32) -> Self {
-        Self { dir, color, intensity }
+        Self {
+            dir,
+            color,
+            intensity,
+        }
     }
 
     pub fn to_gpu(&self) -> GpuLight {
-        let len = (self.dir[0]*self.dir[0] + self.dir[1]*self.dir[1] + self.dir[2]*self.dir[2]).sqrt().max(0.001);
-        let norm_dir = [self.dir[0]/len, self.dir[1]/len, self.dir[2]/len];
+        let len = (self.dir[0] * self.dir[0] + self.dir[1] * self.dir[1] + self.dir[2] * self.dir[2])
+            .sqrt()
+            .max(0.001);
+        let norm_dir = [self.dir[0] / len, self.dir[1] / len, self.dir[2] / len];
         GpuLight {
             pos_type: [0.0, 0.0, 0.0, 2.0],
             color_intensity: [self.color[0], self.color[1], self.color[2], self.intensity],
@@ -152,17 +181,23 @@ impl LightManager {
         let mut gpu_lights = Vec::with_capacity(max_lights);
 
         for dir in &self.directional_lights {
-            if gpu_lights.len() >= max_lights { break; }
+            if gpu_lights.len() >= max_lights {
+                break;
+            }
             gpu_lights.push(dir.to_gpu());
         }
 
         for pt in &self.point_lights {
-            if gpu_lights.len() >= max_lights { break; }
+            if gpu_lights.len() >= max_lights {
+                break;
+            }
             gpu_lights.push(pt.to_gpu());
         }
 
         for spot in &self.spot_lights {
-            if gpu_lights.len() >= max_lights { break; }
+            if gpu_lights.len() >= max_lights {
+                break;
+            }
             gpu_lights.push(spot.to_gpu());
         }
 
@@ -193,7 +228,7 @@ impl LightManager {
             let dx = pt.pos[0] - camera_pos[0];
             let dy = pt.pos[1] - camera_pos[1];
             let dz = pt.pos[2] - camera_pos[2];
-            let dist_sq = dx*dx + dy*dy + dz*dz;
+            let dist_sq = dx * dx + dy * dy + dz * dz;
             let range = max_radius + pt.radius;
             if dist_sq <= range * range {
                 culled.push(pt.to_gpu());
@@ -204,7 +239,7 @@ impl LightManager {
             let dx = spot.pos[0] - camera_pos[0];
             let dy = spot.pos[1] - camera_pos[1];
             let dz = spot.pos[2] - camera_pos[2];
-            let dist_sq = dx*dx + dy*dy + dz*dz;
+            let dist_sq = dx * dx + dy * dy + dz * dz;
             let range = max_radius + spot.range;
             if dist_sq <= range * range {
                 culled.push(spot.to_gpu());

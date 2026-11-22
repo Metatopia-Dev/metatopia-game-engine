@@ -7,11 +7,11 @@
 //! - 6-DoF Head Tracking and full 360-degree immersion
 //! - 3D Spatial Audio and particle bursts in Virtual Reality
 
-use metatopia_engine::quickstart::*;
+use cgmath::{Point3, Vector3};
 use metatopia_engine::geometry::ProceduralMesh;
 use metatopia_engine::particles::ParticleSystem;
+use metatopia_engine::quickstart::*;
 use metatopia_engine::vr::{StereoCameraRig, StereoMode};
-use cgmath::{Point3, Vector3};
 
 const SHADER_SRC: &str = include_str!("../shaders/vr_stereo.wgsl");
 
@@ -39,7 +39,8 @@ impl MetatopiaVrQuest {
             current_space_name: "Euclidean Nexus",
             active_chart: 0,
             time_elapsed: 0.0,
-            status_message: "VR SBS 3D ACTIVE (Quest 3S Ready). Press [V] for Mono/Stereo, [/] for IPD.".into(),
+            status_message: "VR SBS 3D ACTIVE (Quest 3S Ready). Press [V] for Mono/Stereo, [/] for IPD."
+                .into(),
             status_timer: 6.0,
         }
     }
@@ -80,7 +81,11 @@ impl GameApp for MetatopiaVrQuest {
         ctx.default_camera_movement();
 
         // Sync Stereo Rig with FpsCamera
-        self.rig.head_pos = Point3::new(ctx.camera.position.x, ctx.camera.position.y, ctx.camera.position.z);
+        self.rig.head_pos = Point3::new(
+            ctx.camera.position.x,
+            ctx.camera.position.y,
+            ctx.camera.position.z,
+        );
         self.rig.yaw = ctx.camera.yaw;
         self.rig.pitch = ctx.camera.pitch;
 
@@ -154,7 +159,12 @@ impl GameApp for MetatopiaVrQuest {
         ctx.scene.sun_color = [1.0, 0.96, 0.90, 1.0];
 
         let sbs_flag = if self.is_sbs_vr { 1.0 } else { 0.0 };
-        ctx.scene.game_data = [self.time_elapsed, sbs_flag, self.rig.ipd_meters, self.rig.fov_y_deg];
+        ctx.scene.game_data = [
+            self.time_elapsed,
+            sbs_flag,
+            self.rig.ipd_meters,
+            self.rig.fov_y_deg,
+        ];
     }
 
     fn build_mesh(&self) -> (Vec<GameVertex>, Vec<u32>) {
@@ -170,7 +180,9 @@ impl GameApp for MetatopiaVrQuest {
                 let pos = [v.position[0] + left_offset, v.position[1], v.position[2]];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.1, 0.8, 0.0, eye_tag]));
             }
-            for idx in plane_i { indices.push(p_base + idx); }
+            for idx in plane_i {
+                indices.push(p_base + idx);
+            }
 
             // 2. Central Non-Euclidean Quantum Obelisk (Torus + Pillar)
             let (torus_v, torus_i) = ProceduralMesh::torus(1.6, 0.35, 24, 12, [0.0, 0.9, 1.0]);
@@ -182,7 +194,9 @@ impl GameApp for MetatopiaVrQuest {
                 let pos = [rx + left_offset, v.position[1] + 2.5, rz];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.8, 0.1, 2.5, eye_tag]));
             }
-            for idx in torus_i { indices.push(t_base + idx); }
+            for idx in torus_i {
+                indices.push(t_base + idx);
+            }
 
             // Central Glowing Sphere
             let (sph_v, sph_i) = ProceduralMesh::capsule(0.6, 0.01, 10, 16, [1.0, 0.2, 0.6]);
@@ -191,25 +205,39 @@ impl GameApp for MetatopiaVrQuest {
                 let pos = [v.position[0] + left_offset, v.position[1] + 2.5, v.position[2]];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.0, 0.2, 3.0, eye_tag]));
             }
-            for idx in sph_i { indices.push(s_base + idx); }
+            for idx in sph_i {
+                indices.push(s_base + idx);
+            }
 
             // 3. Portal 1: Glowing Hyperbolic Arch at (0, 0, -8)
             let (arch_v, arch_i) = ProceduralMesh::capsule(0.3, 3.5, 8, 16, [0.8, 0.1, 1.0]);
             let a1_base = verts.len() as u32;
             for v in arch_v {
-                let pos = [v.position[0] + left_offset, v.position[1] + 1.8, v.position[2] - 8.0];
+                let pos = [
+                    v.position[0] + left_offset,
+                    v.position[1] + 1.8,
+                    v.position[2] - 8.0,
+                ];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.1, 0.2, 3.5, eye_tag]));
             }
-            for idx in arch_i { indices.push(a1_base + idx); }
+            for idx in arch_i {
+                indices.push(a1_base + idx);
+            }
 
             // 4. Portal 2: Glowing Spherical Arch at (10, 0, 0)
             let (arch2_v, arch2_i) = ProceduralMesh::capsule(0.3, 3.5, 8, 16, [0.1, 1.0, 0.6]);
             let a2_base = verts.len() as u32;
             for v in arch2_v {
-                let pos = [v.position[0] + 10.0 + left_offset, v.position[1] + 1.8, v.position[2]];
+                let pos = [
+                    v.position[0] + 10.0 + left_offset,
+                    v.position[1] + 1.8,
+                    v.position[2],
+                ];
                 verts.push(GameVertex::new(pos, v.normal, v.color, [0.1, 0.2, 3.5, eye_tag]));
             }
-            for idx in arch2_i { indices.push(a2_base + idx); }
+            for idx in arch2_i {
+                indices.push(a2_base + idx);
+            }
 
             // 5. Floating Monoliths around the perimeter
             for i in 0..6 {
@@ -222,7 +250,9 @@ impl GameApp for MetatopiaVrQuest {
                     let pos = [v.position[0] + mx, v.position[1] + 2.0, v.position[2] + mz];
                     verts.push(GameVertex::new(pos, v.normal, v.color, [0.9, 0.2, 0.5, eye_tag]));
                 }
-                for idx in cyl_i { indices.push(c_base + idx); }
+                for idx in cyl_i {
+                    indices.push(c_base + idx);
+                }
             }
         };
 
@@ -230,7 +260,7 @@ impl GameApp for MetatopiaVrQuest {
             // Build Left Eye View (Tag 1.0) and Right Eye View (Tag 2.0)
             let half_ipd = self.rig.ipd_meters * 0.5;
             add_stereo_scene(1.0, -half_ipd); // Left eye
-            add_stereo_scene(2.0, half_ipd);  // Right eye
+            add_stereo_scene(2.0, half_ipd); // Right eye
         } else {
             // Mono View (Tag 0.0)
             add_stereo_scene(0.0, 0.0);
@@ -240,7 +270,9 @@ impl GameApp for MetatopiaVrQuest {
         let (p_v, p_i) = self.particle_system.build_mesh();
         let p_base = verts.len() as u32;
         verts.extend(p_v);
-        for idx in p_i { indices.push(p_base + idx); }
+        for idx in p_i {
+            indices.push(p_base + idx);
+        }
 
         (verts, indices)
     }

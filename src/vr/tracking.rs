@@ -36,12 +36,12 @@ pub enum VrHand {
 pub struct VrController {
     pub hand: VrHand,
     pub pos: [f32; 3],
-    pub rot: [f32; 3], // Yaw, Pitch, Roll
-    pub trigger: f32,  // 0.0 to 1.0 index finger trigger
-    pub grip: f32,     // 0.0 to 1.0 squeeze grip
+    pub rot: [f32; 3],          // Yaw, Pitch, Roll
+    pub trigger: f32,           // 0.0 to 1.0 index finger trigger
+    pub grip: f32,              // 0.0 to 1.0 squeeze grip
     pub thumbstick: (f32, f32), // -1.0 to 1.0 X and Y
-    pub btn_primary: bool,   // A on Right, X on Left
-    pub btn_secondary: bool, // B on Right, Y on Left
+    pub btn_primary: bool,      // A on Right, X on Left
+    pub btn_secondary: bool,    // B on Right, Y on Left
     pub thumbstick_click: bool,
 }
 

@@ -6,8 +6,8 @@
 pub mod skeletal;
 pub use skeletal::{Bone, Skeleton, TwoBoneIk};
 
-use std::f32::consts::PI;
 use cgmath::{Point3, Vector3};
+use std::f32::consts::PI;
 
 /// Mathematical easing curve functions
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +45,11 @@ impl EaseFunction {
             EaseFunction::EaseInQuad => t * t,
             EaseFunction::EaseOutQuad => t * (2.0 - t),
             EaseFunction::EaseInOutQuad => {
-                if t < 0.5 { 2.0 * t * t } else { -1.0 + (4.0 - 2.0 * t) * t }
+                if t < 0.5 {
+                    2.0 * t * t
+                } else {
+                    -1.0 + (4.0 - 2.0 * t) * t
+                }
             }
             EaseFunction::EaseInCubic => t * t * t,
             EaseFunction::EaseOutCubic => {
@@ -64,37 +68,56 @@ impl EaseFunction {
             EaseFunction::EaseOutSine => (t * PI / 2.0).sin(),
             EaseFunction::EaseInOutSine => 0.5 * (1.0 - (PI * t).cos()),
             EaseFunction::EaseInExpo => {
-                if t == 0.0 { 0.0 } else { (10.0 * (t - 1.0)).exp2() }
+                if t == 0.0 {
+                    0.0
+                } else {
+                    (10.0 * (t - 1.0)).exp2()
+                }
             }
             EaseFunction::EaseOutExpo => {
-                if t == 1.0 { 1.0 } else { 1.0 - (-10.0 * t).exp2() }
+                if t == 1.0 {
+                    1.0
+                } else {
+                    1.0 - (-10.0 * t).exp2()
+                }
             }
             EaseFunction::EaseInOutExpo => {
-                if t == 0.0 { 0.0 }
-                else if t == 1.0 { 1.0 }
-                else if t < 0.5 { 0.5 * (20.0 * t - 10.0).exp2() }
-                else { 0.5 * (2.0 - (-20.0 * t + 10.0).exp2()) }
+                if t == 0.0 {
+                    0.0
+                } else if t == 1.0 {
+                    1.0
+                } else if t < 0.5 {
+                    0.5 * (20.0 * t - 10.0).exp2()
+                } else {
+                    0.5 * (2.0 - (-20.0 * t + 10.0).exp2())
+                }
             }
             EaseFunction::EaseInElastic => {
-                if t == 0.0 { 0.0 }
-                else if t == 1.0 { 1.0 }
-                else {
+                if t == 0.0 {
+                    0.0
+                } else if t == 1.0 {
+                    1.0
+                } else {
                     let c4 = (2.0 * PI) / 3.0;
                     -((10.0 * t - 10.0).exp2()) * ((t * 10.0 - 10.75) * c4).sin()
                 }
             }
             EaseFunction::EaseOutElastic => {
-                if t == 0.0 { 0.0 }
-                else if t == 1.0 { 1.0 }
-                else {
+                if t == 0.0 {
+                    0.0
+                } else if t == 1.0 {
+                    1.0
+                } else {
                     let c4 = (2.0 * PI) / 3.0;
                     (10.0 * -t).exp2() * ((t * 10.0 - 0.75) * c4).sin() + 1.0
                 }
             }
             EaseFunction::EaseInOutElastic => {
-                if t == 0.0 { 0.0 }
-                else if t == 1.0 { 1.0 }
-                else {
+                if t == 0.0 {
+                    0.0
+                } else if t == 1.0 {
+                    1.0
+                } else {
                     let c5 = (2.0 * PI) / 4.5;
                     if t < 0.5 {
                         -0.5 * ((20.0 * t - 10.0).exp2()) * ((20.0 * t - 11.125) * c5).sin()
@@ -319,12 +342,15 @@ impl<T: Interpolate> KeyframeTrack<T> {
             self.duration = time;
         }
         self.keyframes.push(Keyframe { time, value, ease });
-        self.keyframes.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap());
+        self.keyframes
+            .sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap());
     }
 
     /// Sample the track value at time t
     pub fn sample(&self, t: f32) -> Option<T> {
-        if self.keyframes.is_empty() { return None; }
+        if self.keyframes.is_empty() {
+            return None;
+        }
         if self.keyframes.len() == 1 || t <= self.keyframes[0].time {
             return Some(self.keyframes[0].value.clone());
         }
@@ -341,13 +367,23 @@ impl<T: Interpolate> KeyframeTrack<T> {
 
             if total_time >= k0.time && total_time <= k1.time {
                 let seg_duration = k1.time - k0.time;
-                let local_t = if seg_duration > 0.0 { (total_time - k0.time) / seg_duration } else { 0.0 };
+                let local_t = if seg_duration > 0.0 {
+                    (total_time - k0.time) / seg_duration
+                } else {
+                    0.0
+                };
                 let eased_t = k0.ease.evaluate(local_t);
                 return Some(k0.value.lerp(&k1.value, eased_t));
             }
         }
 
         self.keyframes.last().map(|k| k.value.clone())
+    }
+}
+
+impl<T: Interpolate> Default for KeyframeTrack<T> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

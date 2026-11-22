@@ -3,9 +3,9 @@
 //! Enables raycasting through curved spaces (Hyperbolic, Spherical, Euclidean)
 //! and seamless ray traversal across portal connections between manifold charts.
 
-use cgmath::{Point3, Vector3, InnerSpace, EuclideanSpace};
-use super::{Manifold, ChartId, PortalId, GeometryType, Metric};
+use super::{ChartId, GeometryType, Manifold, Metric, PortalId};
 use crate::collision::{CollisionWorld, Ray};
+use cgmath::{EuclideanSpace, InnerSpace, Point3, Vector3};
 
 /// A ray defined within a specific manifold chart
 #[derive(Debug, Clone)]
@@ -87,31 +87,37 @@ impl ManifoldRaycaster {
         while remaining_distance > 0.001 && portal_traversals <= max_portal_jumps {
             // 1. Check collider hits in current chart if provided
             let mut nearest_collider_hit: Option<(f32, Vector3<f32>, String)> = None;
-            if let Some(worlds) = collision_worlds {
-                if let Some(world) = worlds.get(&current_chart) {
-                    let col_ray = Ray::new(
-                        [current_origin.x, current_origin.y, current_origin.z],
-                        [current_dir.x, current_dir.y, current_dir.z],
-                    );
-                    if let Some(hit) = world.raycast(&col_ray, remaining_distance) {
-                        if let Some(rh) = hit.ray_hit {
-                            nearest_collider_hit = Some((rh.t, Vector3::new(rh.normal[0], rh.normal[1], rh.normal[2]), hit.tag.to_string()));
-                        }
-                    }
+            if let Some(worlds) = collision_worlds
+                && let Some(world) = worlds.get(&current_chart)
+            {
+                let col_ray = Ray::new(
+                    [current_origin.x, current_origin.y, current_origin.z],
+                    [current_dir.x, current_dir.y, current_dir.z],
+                );
+                if let Some(hit) = world.raycast(&col_ray, remaining_distance)
+                    && let Some(rh) = hit.ray_hit
+                {
+                    nearest_collider_hit = Some((
+                        rh.t,
+                        Vector3::new(rh.normal[0], rh.normal[1], rh.normal[2]),
+                        hit.tag.to_string(),
+                    ));
                 }
             }
 
             // 2. Find nearest portal in current chart
             let mut nearest_portal_hit: Option<(f32, Point3<f32>, PortalId)> = None;
             for portal in manifold.portals() {
-                if portal.source_chart() == current_chart && portal.is_active() {
-                    if let Some(intersection) = portal.ray_intersection(current_origin, current_dir) {
-                        let dist = (intersection - current_origin).magnitude();
-                        if dist > 0.0001 && dist <= remaining_distance {
-                            if nearest_portal_hit.as_ref().map_or(true, |(d, _, _)| dist < *d) {
-                                nearest_portal_hit = Some((dist, intersection, portal.id()));
-                            }
-                        }
+                if portal.source_chart() == current_chart
+                    && portal.is_active()
+                    && let Some(intersection) = portal.ray_intersection(current_origin, current_dir)
+                {
+                    let dist = (intersection - current_origin).magnitude();
+                    if dist > 0.0001
+                        && dist <= remaining_distance
+                        && nearest_portal_hit.as_ref().is_none_or(|(d, _, _)| dist < *d)
+                    {
+                        nearest_portal_hit = Some((dist, intersection, portal.id()));
                     }
                 }
             }
@@ -239,44 +245,64 @@ impl ManifoldRaycaster {
                     (current_dir, current_dir)
                 }
                 GeometryType::Hyperbolic | GeometryType::Spherical => {
-                    let k = if chart_geom == GeometryType::Hyperbolic { -1.0 } else { 1.0 };
+                    let k = if chart_geom == GeometryType::Hyperbolic {
+                        -1.0
+                    } else {
+                        1.0
+                    };
                     let scaled_pos = Point3::from_vec(current_pos.to_vec() * coord_scale);
                     let cs1 = super::metric::ChristoffelSymbols::from_conformal_point(scaled_pos, k);
                     let a1 = cs1.geodesic_acceleration(scaled_pos.to_vec(), current_dir) * coord_scale;
                     let m_dir = {
                         let v = current_dir + a1 * half_step;
-                        if v.magnitude2() > 1e-8 { v.normalize() } else { current_dir }
+                        if v.magnitude2() > 1e-8 {
+                            v.normalize()
+                        } else {
+                            current_dir
+                        }
                     };
-                    let mid_pos = Point3::from_vec((current_pos + current_dir * half_step).to_vec() * coord_scale);
+                    let mid_pos =
+                        Point3::from_vec((current_pos + current_dir * half_step).to_vec() * coord_scale);
                     let cs2 = super::metric::ChristoffelSymbols::from_conformal_point(mid_pos, k);
                     let a2 = cs2.geodesic_acceleration(mid_pos.to_vec(), m_dir) * coord_scale;
                     let n_dir = {
                         let v = current_dir + a2 * actual_step;
-                        if v.magnitude2() > 1e-8 { v.normalize() } else { m_dir }
+                        if v.magnitude2() > 1e-8 {
+                            v.normalize()
+                        } else {
+                            m_dir
+                        }
                     };
                     (m_dir, n_dir)
                 }
                 GeometryType::Custom => {
                     let metric = Metric::from_geometry(chart_geom);
                     let tensor = metric.tensor_at(current_pos);
-                    let cs = super::metric::ChristoffelSymbols::from_conformal_point(current_pos, tensor.curvature);
+                    let cs = super::metric::ChristoffelSymbols::from_conformal_point(
+                        current_pos,
+                        tensor.curvature,
+                    );
                     let a = cs.geodesic_acceleration(current_pos.to_vec(), current_dir) * coord_scale;
                     let n_dir = {
                         let v = current_dir + a * actual_step;
-                        if v.magnitude2() > 1e-8 { v.normalize() } else { current_dir }
+                        if v.magnitude2() > 1e-8 {
+                            v.normalize()
+                        } else {
+                            current_dir
+                        }
                     };
                     (n_dir, n_dir)
                 }
             };
 
             let mut next_pos = current_pos + mid_dir * actual_step;
-            if matches!(chart_geom, GeometryType::Torus | GeometryType::KleinBottle) {
-                if let Some(chart_ref) = manifold.get_chart(current_chart) {
-                    let (wrapped_coord, wrapped_dir, _parity) = chart_ref
-                        .wrap_coordinates_with_parity(super::LocalCoordinate(next_pos), next_dir);
-                    next_pos = wrapped_coord.to_point();
-                    next_dir = wrapped_dir;
-                }
+            if matches!(chart_geom, GeometryType::Torus | GeometryType::KleinBottle)
+                && let Some(chart_ref) = manifold.get_chart(current_chart)
+            {
+                let (wrapped_coord, wrapped_dir, _parity) =
+                    chart_ref.wrap_coordinates_with_parity(super::LocalCoordinate(next_pos), next_dir);
+                next_pos = wrapped_coord.to_point();
+                next_dir = wrapped_dir;
             }
 
             // Check portal intersection against cached active portals for current chart
@@ -284,10 +310,11 @@ impl ManifoldRaycaster {
             for portal in &active_portals {
                 if let Some(inter) = portal.ray_intersection(current_pos, mid_dir) {
                     let d: f32 = (inter - current_pos).magnitude();
-                    if d >= 0.0 && d <= actual_step + 1e-4 {
-                        if hit_portal.as_ref().map_or(true, |(_, _, best_d)| d < *best_d) {
-                            hit_portal = Some((inter, portal.id(), d));
-                        }
+                    if d >= 0.0
+                        && d <= actual_step + 1e-4
+                        && hit_portal.as_ref().is_none_or(|(_, _, best_d)| d < *best_d)
+                    {
+                        hit_portal = Some((inter, portal.id(), d));
                     }
                 }
             }
@@ -356,7 +383,9 @@ impl ManifoldRaycaster {
         if from_chart == to_chart {
             let dir = to - from;
             let dist = dir.magnitude();
-            if dist < 0.0001 { return true; }
+            if dist < 0.0001 {
+                return true;
+            }
             let ray = ManifoldRay::new(from, dir.normalize(), from_chart, dist);
             if let Some(hit) = Self::cast_ray(manifold, &ray, 0, collision_worlds) {
                 return hit.total_distance >= dist - 0.01;
@@ -367,10 +396,10 @@ impl ManifoldRaycaster {
         // Multi-chart line of sight through portals
         let dir = (to - from).normalize();
         let ray = ManifoldRay::new(from, dir, from_chart, 100.0);
-        if let Some(hit) = Self::cast_ray(manifold, &ray, 8, collision_worlds) {
-            if hit.chart == to_chart {
-                return (hit.point - to).magnitude() < 0.2;
-            }
+        if let Some(hit) = Self::cast_ray(manifold, &ray, 8, collision_worlds)
+            && hit.chart == to_chart
+        {
+            return (hit.point - to).magnitude() < 0.2;
         }
         false
     }
@@ -641,13 +670,7 @@ mod tests {
             Matrix4::identity(),
         );
 
-        let metrics = ManifoldRaycaster::benchmark_portal_transitions(
-            &manifold,
-            ChartId(0),
-            64,
-            6,
-            0.25,
-        );
+        let metrics = ManifoldRaycaster::benchmark_portal_transitions(&manifold, ChartId(0), 64, 6, 0.25);
         assert_eq!(metrics.ray_count, 64);
         assert!(metrics.total_portal_jumps > 0);
         assert!(metrics.rays_per_sec > 100.0);

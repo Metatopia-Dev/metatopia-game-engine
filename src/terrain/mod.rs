@@ -5,4 +5,4 @@
 
 pub mod voxel;
 
-pub use voxel::{VoxelType, VoxelChunk};
+pub use voxel::{VoxelChunk, VoxelType};

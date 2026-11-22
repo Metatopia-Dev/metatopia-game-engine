@@ -8,5 +8,5 @@
 pub mod stereo;
 pub mod tracking;
 
-pub use stereo::{StereoCameraRig, StereoMode, Eye};
-pub use tracking::{VrHeadPose, VrController, VrHand, VrTrackingContext};
+pub use stereo::{Eye, StereoCameraRig, StereoMode};
+pub use tracking::{VrController, VrHand, VrHeadPose, VrTrackingContext};

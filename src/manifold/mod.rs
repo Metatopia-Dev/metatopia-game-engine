@@ -1,19 +1,19 @@
 //! Manifold-based world representation for non-Euclidean spaces
 
-use cgmath::{Vector3, Matrix4, Point3, Quaternion};
+use cgmath::{Matrix4, Point3, Quaternion, Vector3};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 pub mod chart;
-pub mod portal;
 pub mod geodesic;
 pub mod metric;
+pub mod portal;
 pub mod raycast;
 
 pub use chart::{Chart, ChartId, LocalCoordinate};
-pub use portal::{Portal, PortalId, PortalConnection, PortalShape, PortalBounds};
 pub use geodesic::{Geodesic, GeodesicPath};
-pub use metric::{Metric, MetricTensor, GeometryType, ChristoffelSymbols};
+pub use metric::{ChristoffelSymbols, GeometryType, Metric, MetricTensor};
+pub use portal::{Portal, PortalBounds, PortalConnection, PortalId, PortalShape};
 pub use raycast::{
     GeodesicParticle, GeodesicParticleSwarm, ManifoldRay, ManifoldRayHit, ManifoldRayTrace,
     ManifoldRaycaster, PortalBenchmarkMetrics, RaySegment,
@@ -28,13 +28,19 @@ pub struct Manifold {
     active_chart: ChartId,
 }
 
+impl Default for Manifold {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Manifold {
     /// Create a new empty manifold
     pub fn new() -> Self {
         let mut charts = HashMap::new();
         let default_chart = Chart::new(ChartId(0), GeometryType::Euclidean);
         charts.insert(ChartId(0), Arc::new(default_chart));
-        
+
         Self {
             charts,
             portals: HashMap::new(),
@@ -42,7 +48,7 @@ impl Manifold {
             active_chart: ChartId(0),
         }
     }
-    
+
     /// Add a new chart (local coordinate patch) to the manifold
     pub fn add_chart(&mut self, geometry: GeometryType) -> ChartId {
         let id = ChartId(self.charts.len() as u32);
@@ -50,7 +56,7 @@ impl Manifold {
         self.charts.insert(id, Arc::new(chart));
         id
     }
-    
+
     /// Create a portal connection between two charts
     pub fn create_portal(
         &mut self,
@@ -60,34 +66,32 @@ impl Manifold {
         to_position: Point3<f32>,
         transform: Matrix4<f32>,
     ) -> Result<PortalId, String> {
-        let _from = self.charts.get(&from_chart)
+        let _from = self
+            .charts
+            .get(&from_chart)
             .ok_or_else(|| format!("Chart {:?} not found", from_chart))?;
-        let _to = self.charts.get(&to_chart)
+        let _to = self
+            .charts
+            .get(&to_chart)
             .ok_or_else(|| format!("Chart {:?} not found", to_chart))?;
-        
+
         let id = PortalId(self.portals.len() as u32);
-        let portal = Portal::new(
-            id,
-            from_chart,
-            to_chart,
-            from_position,
-            to_position,
-            transform,
-        );
-        
+        let portal = Portal::new(id, from_chart, to_chart, from_position, to_position, transform);
+
         let connection = PortalConnection {
             portal_id: id,
             from_chart,
             to_chart,
         };
-        
+
         self.portals.insert(id, portal);
         self.connections.push(connection);
-        
+
         Ok(id)
     }
 
     /// Create a portal connection between two charts with custom aperture bounds
+    #[allow(clippy::too_many_arguments)]
     pub fn create_portal_with_bounds(
         &mut self,
         from_chart: ChartId,
@@ -100,21 +104,18 @@ impl Manifold {
         height: f32,
         shape: portal::PortalShape,
     ) -> Result<PortalId, String> {
-        let _from = self.charts.get(&from_chart)
+        let _from = self
+            .charts
+            .get(&from_chart)
             .ok_or_else(|| format!("Chart {:?} not found", from_chart))?;
-        let _to = self.charts.get(&to_chart)
+        let _to = self
+            .charts
+            .get(&to_chart)
             .ok_or_else(|| format!("Chart {:?} not found", to_chart))?;
 
         let id = PortalId(self.portals.len() as u32);
-        let portal = Portal::new(
-            id,
-            from_chart,
-            to_chart,
-            from_position,
-            to_position,
-            transform,
-        )
-        .with_bounds(normal, width, height, shape);
+        let portal = Portal::new(id, from_chart, to_chart, from_position, to_position, transform)
+            .with_bounds(normal, width, height, shape);
 
         let connection = PortalConnection {
             portal_id: id,
@@ -145,7 +146,7 @@ impl Manifold {
         }
         None
     }
-    
+
     /// Transform a point from one chart to another through portals
     pub fn transform_between_charts(
         &self,
@@ -156,25 +157,27 @@ impl Manifold {
         if from_chart == to_chart {
             return Some(point);
         }
-        
+
         // Find portal path between charts (simplified - direct portal only)
         for connection in &self.connections {
-            if connection.from_chart == from_chart && connection.to_chart == to_chart {
-                if let Some(portal) = self.portals.get(&connection.portal_id) {
-                    return Some(portal.transform_point(point));
-                }
+            if connection.from_chart == from_chart
+                && connection.to_chart == to_chart
+                && let Some(portal) = self.portals.get(&connection.portal_id)
+            {
+                return Some(portal.transform_point(point));
             }
         }
-        
+
         None
     }
-    
+
     /// Get the metric tensor at a point in a specific chart
     pub fn metric_at(&self, chart_id: ChartId, point: Point3<f32>) -> Option<MetricTensor> {
-        self.charts.get(&chart_id)
+        self.charts
+            .get(&chart_id)
             .map(|chart| chart.metric().tensor_at(point))
     }
-    
+
     /// Compute geodesic path between two points
     pub fn compute_geodesic(
         &self,
@@ -183,10 +186,11 @@ impl Manifold {
         chart_id: ChartId,
         steps: usize,
     ) -> Option<GeodesicPath> {
-        self.charts.get(&chart_id)
+        self.charts
+            .get(&chart_id)
             .map(|chart| Geodesic::compute(start, end, chart.metric(), steps))
     }
-    
+
     /// Parallel transport a vector along a path
     pub fn parallel_transport(
         &self,
@@ -194,10 +198,11 @@ impl Manifold {
         path: &GeodesicPath,
         chart_id: ChartId,
     ) -> Option<Vector3<f32>> {
-        self.charts.get(&chart_id)
+        self.charts
+            .get(&chart_id)
             .map(|chart| chart.parallel_transport(vector, path))
     }
-    
+
     /// Get all portals from a specific chart
     pub fn portals_from_chart(&self, chart_id: ChartId) -> Vec<&Portal> {
         self.connections
@@ -206,7 +211,7 @@ impl Manifold {
             .filter_map(|c| self.portals.get(&c.portal_id))
             .collect()
     }
-    
+
     /// Check if a ray intersects any portal
     pub fn ray_portal_intersection(
         &self,
@@ -221,24 +226,24 @@ impl Manifold {
         }
         None
     }
-    
+
     /// Get chart by ID
     pub fn chart(&self, id: ChartId) -> Option<&Arc<Chart>> {
         self.charts.get(&id)
     }
-    
+
     /// Get active chart
     pub fn active_chart(&self) -> &Arc<Chart> {
         self.charts.get(&self.active_chart).unwrap()
     }
-    
+
     /// Set active chart
     pub fn set_active_chart(&mut self, id: ChartId) {
         if self.charts.contains_key(&id) {
             self.active_chart = id;
         }
     }
-    
+
     /// Get all portals iterator
     pub fn portals(&self) -> impl Iterator<Item = &Portal> {
         self.portals.values()
@@ -274,10 +279,11 @@ impl ManifoldPosition {
             local: LocalCoordinate(position),
         }
     }
-    
+
     /// Convert to world position (for rendering)
     pub fn to_world(&self, manifold: &Manifold) -> Option<Point3<f32>> {
-        manifold.chart(self.chart_id)
+        manifold
+            .chart(self.chart_id)
             .map(|chart| chart.to_world(self.local))
     }
 }
@@ -296,7 +302,7 @@ impl ManifoldOrientation {
             tangent_space: Matrix4::from(quaternion),
         }
     }
-    
+
     /// Update orientation with parallel transport along a path
     pub fn transport_along(&mut self, path: &GeodesicPath, manifold: &Manifold, chart_id: ChartId) {
         if let Some(chart) = manifold.chart(chart_id) {
@@ -306,9 +312,15 @@ impl ManifoldOrientation {
             // Update quaternion from the transported matrix (convert to Matrix3 first)
             use cgmath::Matrix3;
             let mat3 = Matrix3::new(
-                self.tangent_space.x.x, self.tangent_space.x.y, self.tangent_space.x.z,
-                self.tangent_space.y.x, self.tangent_space.y.y, self.tangent_space.y.z,
-                self.tangent_space.z.x, self.tangent_space.z.y, self.tangent_space.z.z,
+                self.tangent_space.x.x,
+                self.tangent_space.x.y,
+                self.tangent_space.x.z,
+                self.tangent_space.y.x,
+                self.tangent_space.y.y,
+                self.tangent_space.y.z,
+                self.tangent_space.z.x,
+                self.tangent_space.z.y,
+                self.tangent_space.z.z,
             );
             self.quaternion = Quaternion::from(mat3);
         }

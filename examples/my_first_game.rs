@@ -10,8 +10,8 @@
 //!
 //! Modify this file to build your own game!
 
-use metatopia_engine::quickstart::*;
 use cgmath::Vector3;
+use metatopia_engine::quickstart::*;
 
 // ─── Your Game State ───────────────────────────────────────────────────────
 // Put all your game variables here.
@@ -42,7 +42,9 @@ impl MyGame {
 // This is the only trait you need to implement!
 
 impl GameApp for MyGame {
-    fn title(&self) -> &str { "My First Game — Collect the Cubes!" }
+    fn title(&self) -> &str {
+        "My First Game — Collect the Cubes!"
+    }
 
     fn init(&mut self) {
         println!("🎮 Welcome! Walk over cubes to collect them.");
@@ -67,8 +69,7 @@ impl GameApp for MyGame {
         let player_pos = ctx.camera.position;
         let mut collected_idx = None;
         for (i, cube_pos) in self.cube_positions.iter().enumerate() {
-            let dist = ((player_pos.x - cube_pos.x).powi(2)
-                      + (player_pos.z - cube_pos.z).powi(2)).sqrt();
+            let dist = ((player_pos.x - cube_pos.x).powi(2) + (player_pos.z - cube_pos.z).powi(2)).sqrt();
             if dist < 2.0 {
                 collected_idx = Some(i);
                 break;
@@ -78,7 +79,10 @@ impl GameApp for MyGame {
             self.cube_positions.remove(idx);
             self.cubes_collected += 1;
             self.score += 100;
-            println!("✨ Cube collected! Score: {} ({}/3)", self.score, self.cubes_collected);
+            println!(
+                "✨ Cube collected! Score: {} ({}/3)",
+                self.score, self.cubes_collected
+            );
             if self.cube_positions.is_empty() {
                 println!("🎉 All cubes collected! You win!");
             }
@@ -120,9 +124,9 @@ impl GameApp for MyGame {
 
         // Add 3 collectible cubes
         let cube_colors = [
-            [0.9, 0.2, 0.3],  // Red
-            [0.2, 0.8, 0.3],  // Green
-            [0.3, 0.4, 0.9],  // Blue
+            [0.9, 0.2, 0.3], // Red
+            [0.2, 0.8, 0.3], // Green
+            [0.3, 0.4, 0.9], // Blue
         ];
         for (i, pos) in self.cube_positions.iter().enumerate() {
             let (cv, ci) = MeshBuilder::cube(0.8, cube_colors[i % 3]);
@@ -134,7 +138,9 @@ impl GameApp for MyGame {
                 v.pbr[2] = 0.5; // slight emission so they glow
                 verts.push(v);
             }
-            for idx in ci { idxs.push(idx + offset); }
+            for idx in ci {
+                idxs.push(idx + offset);
+            }
         }
 
         (verts, idxs)

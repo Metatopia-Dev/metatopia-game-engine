@@ -36,11 +36,13 @@ impl LoadedMesh {
 
     /// Automatically compute smooth face normals if normals are missing
     pub fn compute_normals(&mut self) {
-        if self.positions.is_empty() || self.indices.is_empty() { return; }
+        if self.positions.is_empty() || self.indices.is_empty() {
+            return;
+        }
 
         self.normals = vec![[0.0, 0.0, 0.0]; self.positions.len()];
 
-        for chunk in self.indices.chunks_exact(3) {
+        for chunk in self.indices.as_chunks::<3>().0 {
             let i0 = chunk[0] as usize;
             let i1 = chunk[1] as usize;
             let i2 = chunk[2] as usize;
@@ -123,15 +125,39 @@ impl ModelLoader {
                 }
                 "f" => {
                     let face_verts: Vec<&str> = parts.collect();
-                    if face_verts.len() < 3 { continue; }
+                    if face_verts.len() < 3 {
+                        continue;
+                    }
 
                     // Triangulate polygon fan
                     for i in 1..face_verts.len() - 1 {
                         for &v_spec in &[face_verts[0], face_verts[i], face_verts[i + 1]] {
                             let mut v_indices = v_spec.split('/');
-                            let p_idx: usize = v_indices.next().and_then(|s| s.parse::<usize>().ok()).unwrap_or(1).saturating_sub(1);
-                            let uv_idx: Option<usize> = v_indices.next().and_then(|s| if s.is_empty() { None } else { s.parse::<usize>().ok() }).map(|i: usize| i.saturating_sub(1));
-                            let n_idx: Option<usize> = v_indices.next().and_then(|s| if s.is_empty() { None } else { s.parse::<usize>().ok() }).map(|i: usize| i.saturating_sub(1));
+                            let p_idx: usize = v_indices
+                                .next()
+                                .and_then(|s| s.parse::<usize>().ok())
+                                .unwrap_or(1)
+                                .saturating_sub(1);
+                            let uv_idx: Option<usize> = v_indices
+                                .next()
+                                .and_then(|s| {
+                                    if s.is_empty() {
+                                        None
+                                    } else {
+                                        s.parse::<usize>().ok()
+                                    }
+                                })
+                                .map(|i: usize| i.saturating_sub(1));
+                            let n_idx: Option<usize> = v_indices
+                                .next()
+                                .and_then(|s| {
+                                    if s.is_empty() {
+                                        None
+                                    } else {
+                                        s.parse::<usize>().ok()
+                                    }
+                                })
+                                .map(|i: usize| i.saturating_sub(1));
 
                             if p_idx < temp_positions.len() {
                                 let new_idx = mesh.positions.len() as u32;
@@ -200,11 +226,7 @@ mod tests {
     #[test]
     fn test_compute_normals() {
         let mut mesh = LoadedMesh::new("Triangle");
-        mesh.positions = vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-        ];
+        mesh.positions = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
         mesh.indices = vec![0, 1, 2];
         mesh.compute_normals();
 

@@ -16,8 +16,8 @@
 
 use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
 use metatopia_engine::manifold::{
-    ChartId, ChristoffelSymbols, GeodesicParticleSwarm, GeometryType, Manifold, ManifoldRaycaster,
-    Metric, PortalShape,
+    ChartId, ChristoffelSymbols, GeodesicParticleSwarm, GeometryType, Manifold, ManifoldRaycaster, Metric,
+    PortalShape,
 };
 use std::sync::Arc;
 use std::time::Instant;
@@ -36,14 +36,14 @@ const SHADER_SRC: &str = include_str!("../shaders/hyperbolic_portal_benchmark.wg
 #[repr(C)]
 #[derive(Debug, Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct PortalBenchmarkUniform {
-    pub camera_pos: [f32; 4],    // xyz = pos, w = fov
-    pub camera_dir: [f32; 4],    // xyz = forward, w = active_chart_id
-    pub camera_up: [f32; 4],     // xyz = up, w = curvature_k
-    pub resolution: [f32; 4],    // x = width, y = height, z = time, w = scene_mode
-    pub params: [f32; 4],        // x = max_portal_bounces, y = geodesic_on, z = heatmap_mode, w = max_steps
-    pub portal0_src: [f32; 4],   // xyz = src_center, w = src_chart
-    pub portal0_dst: [f32; 4],   // xyz = dst_center, w = dst_chart
-    pub portal0_norm: [f32; 4],  // xyz = normal, w = yaw_rotation_rad
+    pub camera_pos: [f32; 4],   // xyz = pos, w = fov
+    pub camera_dir: [f32; 4],   // xyz = forward, w = active_chart_id
+    pub camera_up: [f32; 4],    // xyz = up, w = curvature_k
+    pub resolution: [f32; 4],   // x = width, y = height, z = time, w = scene_mode
+    pub params: [f32; 4],       // x = max_portal_bounces, y = geodesic_on, z = heatmap_mode, w = max_steps
+    pub portal0_src: [f32; 4],  // xyz = src_center, w = src_chart
+    pub portal0_dst: [f32; 4],  // xyz = dst_center, w = dst_chart
+    pub portal0_norm: [f32; 4], // xyz = normal, w = yaw_rotation_rad
     pub portal1_src: [f32; 4],
     pub portal1_dst: [f32; 4],
     pub portal1_norm: [f32; 4],
@@ -53,7 +53,7 @@ pub struct PortalBenchmarkUniform {
     pub portal3_src: [f32; 4],
     pub portal3_dst: [f32; 4],
     pub portal3_norm: [f32; 4],
-    pub telemetry: [f32; 4],     // x = fps_norm, y = bounce_ratio, z = cpu_throughput, w = bench_active
+    pub telemetry: [f32; 4], // x = fps_norm, y = bounce_ratio, z = cpu_throughput, w = bench_active
 }
 
 // ─── Benchmark Scene Presets ───────────────────────────────────────────────
@@ -368,9 +368,9 @@ impl HyperbolicPortalApp {
         }
 
         // Check zero-seam portal crossing in the CPU Manifold
-        if let Some((new_pos, new_dir, target_chart, portal_id)) = self
-            .manifold
-            .check_portal_crossing(self.active_chart, prev_pos, self.camera_pos, fwd)
+        if let Some((new_pos, new_dir, target_chart, portal_id)) =
+            self.manifold
+                .check_portal_crossing(self.active_chart, prev_pos, self.camera_pos, fwd)
         {
             self.camera_pos = new_pos;
             self.yaw = new_dir.z.atan2(new_dir.x);
@@ -395,12 +395,7 @@ impl HyperbolicPortalApp {
         self.uniform.camera_pos = [self.camera_pos.x, self.camera_pos.y, self.camera_pos.z, 1.25];
         self.uniform.camera_dir = [dir.x, dir.y, dir.z, self.active_chart.0 as f32];
         self.uniform.camera_up = [0.0, 1.0, 0.0, self.curvature_k];
-        self.uniform.resolution = [
-            width as f32,
-            height as f32,
-            elapsed,
-            self.scene as u32 as f32,
-        ];
+        self.uniform.resolution = [width as f32, height as f32, elapsed, self.scene as u32 as f32];
         self.uniform.params = [
             self.max_portal_bounces as f32,
             if self.geodesic_enabled { 1.0 } else { 0.0 },
@@ -609,13 +604,7 @@ fn run_headless_benchmark_suite() {
     for scene_idx in 0..5 {
         let scene = BenchmarkScene::from_index(scene_idx);
         let (manifold, _) = build_benchmark_manifold(scene);
-        let metrics = ManifoldRaycaster::benchmark_portal_transitions(
-            &manifold,
-            ChartId(0),
-            4096,
-            8,
-            0.25,
-        );
+        let metrics = ManifoldRaycaster::benchmark_portal_transitions(&manifold, ChartId(0), 4096, 8, 0.25);
         println!(
             "{:<34} | {:>8} | {:>12} | {:>10.2} K | {:>10.2} M",
             &scene.name()[..scene.name().len().min(34)],
@@ -637,11 +626,7 @@ fn run_headless_benchmark_suite() {
     }
     let swarm_ms = swarm_t0.elapsed().as_secs_f64() * 1000.0;
     let total_swarm_crossings = swarm.total_portal_crossings;
-    let chiral_flipped = swarm
-        .particles
-        .iter()
-        .filter(|p| p.chirality < 0)
-        .count();
+    let chiral_flipped = swarm.particles.iter().filter(|p| p.chirality < 0).count();
     let m_steps_per_sec = ((1024 * rk4_steps) as f64 / (swarm_ms / 1000.0)) / 1_000_000.0;
     println!(
         "Swarm (1024 particles × 60 RK4 steps) : {:.2} ms ({:.2} M particle-steps/s) | Portal Crossings: {} | Chiral Flipped (det J = -1): {}",
@@ -747,7 +732,16 @@ fn draw_rect_rgba(buf: &mut [u8], width: u32, height: u32, x0: u32, y0: u32, w: 
     }
 }
 
-fn draw_text_rgba(buf: &mut [u8], width: u32, height: u32, x0: u32, y0: u32, scale: u32, text: &str, rgb: [u8; 3]) {
+fn draw_text_rgba(
+    buf: &mut [u8],
+    width: u32,
+    height: u32,
+    x0: u32,
+    y0: u32,
+    scale: u32,
+    text: &str,
+    rgb: [u8; 3],
+) {
     let mut cx = x0;
     for ch in text.chars() {
         let bits = glyph_5x7(ch);
@@ -789,13 +783,13 @@ fn synthesize_geodesic_horizon_wav(wav_path: &str, duration_secs: f32) {
     // Primary 16-step F-minor futuristic melodic techno arpeggio (frequencies in Hz)
     // F4=349.23, G4=392.00, Ab4=415.30, Bb4=466.16, C5=523.25, Db5=554.37, Eb5=622.25, F5=698.46
     let arp_notes_a: [f32; 16] = [
-        349.23, 523.25, 415.30, 392.00, 349.23, 523.25, 622.25, 523.25, 277.18, 415.30, 698.46,
-        622.25, 261.63, 392.00, 466.16, 523.25,
+        349.23, 523.25, 415.30, 392.00, 349.23, 523.25, 622.25, 523.25, 277.18, 415.30, 698.46, 622.25,
+        261.63, 392.00, 466.16, 523.25,
     ];
     // Secondary variation arpeggio for Breakdown & Climax Drop II (soaring Abmaj7 / Fm9 intervals)
     let arp_notes_b: [f32; 16] = [
-        415.30, 523.25, 698.46, 622.25, 415.30, 622.25, 783.99, 698.46, 349.23, 523.25, 830.61,
-        698.46, 392.00, 523.25, 622.25, 698.46,
+        415.30, 523.25, 698.46, 622.25, 415.30, 622.25, 783.99, 698.46, 349.23, 523.25, 830.61, 698.46,
+        392.00, 523.25, 622.25, 698.46,
     ];
 
     // 16-step Lead Synth Anthem Melody (each step = 1/8th note = 2 sixteenth steps; 0.0 = rest)
@@ -893,7 +887,10 @@ fn synthesize_geodesic_horizon_wav(wav_path: &str, duration_secs: f32) {
             || (284..288).contains(&beat_idx)
             || (beat_idx == 62 || beat_idx == 63)
             || (beat_idx == 126 || beat_idx == 127);
-        let kick_active = !in_breakdown && !in_buildup_1 && !in_buildup_2 && !pre_drop_pause
+        let kick_active = !in_breakdown
+            && !in_buildup_1
+            && !in_buildup_2
+            && !pre_drop_pause
             && !(in_bridge && (beat_idx % 2 == 1));
 
         // Deterministic white/metallic noise source
@@ -953,8 +950,8 @@ fn synthesize_geodesic_horizon_wav(wav_path: &str, duration_secs: f32) {
         } else {
             0.05
         };
-        let acid_cutoff = (0.35 + 0.40 * ((t * 0.38).sin() * 0.5 + 0.5) + section_acid_boost)
-            .clamp(0.15, 0.98);
+        let acid_cutoff =
+            (0.35 + 0.40 * ((t * 0.38).sin() * 0.5 + 0.5) + section_acid_boost).clamp(0.15, 0.98);
         let acid_env = (-step16_pos * 6.5).exp() * acid_cutoff;
         let harm_3 = (tau * b_freq * 3.0 * t).sin() * acid_env * 0.45;
         let bass_gain = if in_breakdown {
@@ -1036,8 +1033,7 @@ fn synthesize_geodesic_horizon_wav(wav_path: &str, duration_secs: f32) {
         } else {
             base_arp
         };
-        let fm_mod_env =
-            (-step16_pos * 18.0).exp() * (1.5 + 1.5 * ((t * 0.72).sin() * 0.5 + 0.5));
+        let fm_mod_env = (-step16_pos * 18.0).exp() * (1.5 + 1.5 * ((t * 0.72).sin() * 0.5 + 0.5));
         let fm_mod = (tau * arp_freq * 2.0 * t).sin() * fm_mod_env;
         let arp_env = (-step16_pos * 9.5).exp();
         let arp_gain = if in_intro {
@@ -1051,10 +1047,7 @@ fn synthesize_geodesic_horizon_wav(wav_path: &str, duration_secs: f32) {
         let arp_in_r = arp_dry * pan.sqrt();
 
         // 6. Cyberpunk Lead Synth Hook + Climax Counter-Lead Harmony
-        let lead_active = (16..32).contains(&bar_idx)
-            || in_breakdown
-            || in_drop_1
-            || in_drop_2;
+        let lead_active = (16..32).contains(&bar_idx) || in_breakdown || in_drop_1 || in_drop_2;
         let (lead_l, lead_r) = if lead_active {
             let step8_idx = step16_idx / 2;
             let step8_pos = (beat_f * 2.0).fract();
@@ -1065,10 +1058,10 @@ fn synthesize_geodesic_horizon_wav(wav_path: &str, duration_secs: f32) {
                 let vib = 1.0 + 0.0035 * (tau * 5.5 * t).sin();
                 let lf = l_freq * vib;
                 let l_env = (1.0 - (-step8_pos * 28.0).exp()) * (-step8_pos * 2.6).exp();
-                let osc_l = 0.65 * (tau * lf * 0.998 * t).sin()
-                    + 0.35 * (2.0 * ((lf * 1.002 * t).fract()) - 1.0);
-                let osc_r = 0.65 * (tau * lf * 1.002 * t).sin()
-                    + 0.35 * (2.0 * ((lf * 0.998 * t).fract()) - 1.0);
+                let osc_l =
+                    0.65 * (tau * lf * 0.998 * t).sin() + 0.35 * (2.0 * ((lf * 1.002 * t).fract()) - 1.0);
+                let osc_r =
+                    0.65 * (tau * lf * 1.002 * t).sin() + 0.35 * (2.0 * ((lf * 0.998 * t).fract()) - 1.0);
                 let l_gain = if in_breakdown { 0.14 } else { 0.17 } * sidechain;
                 ll += osc_l.tanh() * l_env * l_gain;
                 lr += osc_r.tanh() * l_env * l_gain;
@@ -1522,8 +1515,8 @@ fn run_video_recording(output_path: &str) {
             }
             BenchmarkScene::MultiChartCurvatureBridge => {
                 let s3_bias = if (64..72).contains(&bar_idx) { 0.85 } else { 0.0 };
-                app.curvature_k = (0.90 * (elapsed * 0.85).cos() + s3_bias + 0.25 * bass_env)
-                    .clamp(-1.35, 1.35);
+                app.curvature_k =
+                    (0.90 * (elapsed * 0.85).cos() + s3_bias + 0.25 * bass_env).clamp(-1.35, 1.35);
             }
             BenchmarkScene::RecursiveMirrorTunnel => {
                 app.curvature_k = -1.05 - 0.35 * kick_env;
@@ -1708,7 +1701,6 @@ fn run_video_recording(output_path: &str) {
         compress_status, compressed_3min_path, output_path
     );
 }
-
 
 // ─── Main Entrypoint (Windowed Explorer, `--bench`, or `--record`) ─────────
 

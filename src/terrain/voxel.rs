@@ -34,7 +34,7 @@ pub struct VoxelChunk {
     pub size_y: usize,
     pub size_z: usize,
     pub voxel_size: f32,
-    pub densities: Vec<f32>,       // > 0.0 = solid, < 0.0 = air
+    pub densities: Vec<f32>, // > 0.0 = solid, < 0.0 = air
     pub materials: Vec<VoxelType>,
 }
 
@@ -77,7 +77,9 @@ impl VoxelChunk {
             for z in 0..self.size_z {
                 let fx = x as f32 * self.voxel_size;
                 let fz = z as f32 * self.voxel_size;
-                let ground_h = (fx * 0.2).sin() * 2.0 + (fz * 0.2).cos() * 2.0 + (self.size_y as f32 * self.voxel_size * 0.5);
+                let ground_h = (fx * 0.2).sin() * 2.0
+                    + (fz * 0.2).cos() * 2.0
+                    + (self.size_y as f32 * self.voxel_size * 0.5);
 
                 for y in 0..self.size_y {
                     let fy = y as f32 * self.voxel_size;
@@ -152,6 +154,7 @@ impl VoxelChunk {
     }
 
     /// Generate smooth triangle mesh using surface extraction with computed normals
+    #[allow(clippy::type_complexity)]
     pub fn extract_mesh(&self) -> (Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<[f32; 3]>, Vec<u32>) {
         let mut positions = Vec::new();
         let mut normals = Vec::new();
@@ -187,28 +190,40 @@ impl VoxelChunk {
 
                                 let quad_verts = match norm {
                                     [1.0, 0.0, 0.0] => [
-                                        [px + s, py, pz], [px + s, py + s, pz],
-                                        [px + s, py + s, pz + s], [px + s, py, pz + s],
+                                        [px + s, py, pz],
+                                        [px + s, py + s, pz],
+                                        [px + s, py + s, pz + s],
+                                        [px + s, py, pz + s],
                                     ],
                                     [-1.0, 0.0, 0.0] => [
-                                        [px, py, pz + s], [px, py + s, pz + s],
-                                        [px, py + s, pz], [px, py, pz],
+                                        [px, py, pz + s],
+                                        [px, py + s, pz + s],
+                                        [px, py + s, pz],
+                                        [px, py, pz],
                                     ],
                                     [0.0, 1.0, 0.0] => [
-                                        [px, py + s, pz], [px, py + s, pz + s],
-                                        [px + s, py + s, pz + s], [px + s, py + s, pz],
+                                        [px, py + s, pz],
+                                        [px, py + s, pz + s],
+                                        [px + s, py + s, pz + s],
+                                        [px + s, py + s, pz],
                                     ],
                                     [0.0, -1.0, 0.0] => [
-                                        [px, py, pz + s], [px, py, pz],
-                                        [px + s, py, pz], [px + s, py, pz + s],
+                                        [px, py, pz + s],
+                                        [px, py, pz],
+                                        [px + s, py, pz],
+                                        [px + s, py, pz + s],
                                     ],
                                     [0.0, 0.0, 1.0] => [
-                                        [px, py, pz + s], [px + s, py, pz + s],
-                                        [px + s, py + s, pz + s], [px, py + s, pz + s],
+                                        [px, py, pz + s],
+                                        [px + s, py, pz + s],
+                                        [px + s, py + s, pz + s],
+                                        [px, py + s, pz + s],
                                     ],
                                     _ => [
-                                        [px + s, py, pz], [px, py, pz],
-                                        [px, py + s, pz], [px + s, py + s, pz],
+                                        [px + s, py, pz],
+                                        [px, py, pz],
+                                        [px, py + s, pz],
+                                        [px + s, py + s, pz],
                                     ],
                                 };
 
@@ -218,7 +233,14 @@ impl VoxelChunk {
                                     colors.push(mat.color());
                                 }
 
-                                indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+                                indices.extend_from_slice(&[
+                                    base,
+                                    base + 1,
+                                    base + 2,
+                                    base,
+                                    base + 2,
+                                    base + 3,
+                                ]);
                             }
                         }
                     }

@@ -119,7 +119,9 @@ impl RaycastVehicle {
     where
         F: Fn([f32; 3]) -> f32,
     {
-        if dt <= 0.0 { return; }
+        if dt <= 0.0 {
+            return;
+        }
 
         let gravity = -9.81;
         let mut total_force = [0.0, gravity * self.mass, 0.0];

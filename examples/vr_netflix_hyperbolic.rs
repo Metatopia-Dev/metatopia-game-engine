@@ -15,27 +15,27 @@
 //!   ESC          – Quit
 
 // Engine crate (available but this example uses wgpu directly)
+use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
+use std::sync::Arc;
+use std::time::Duration;
+use wgpu::util::DeviceExt;
 use winit::{
-    event::{Event, WindowEvent as WinitWindowEvent, ElementState, DeviceEvent, MouseButton},
-    keyboard::{KeyCode, PhysicalKey},
+    event::{DeviceEvent, ElementState, Event, MouseButton, WindowEvent as WinitWindowEvent},
     event_loop::{ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
     window::WindowBuilder as WinitWindowBuilder,
 };
-use std::sync::Arc;
-use wgpu::util::DeviceExt;
-use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
-use std::time::Duration;
 
 // ─── GPU Uniform ───────────────────────────────────────────────────────────
 
 #[repr(C)]
 #[derive(Debug, Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
 struct TheaterUniform {
-    camera_pos: [f32; 4],       // xyz=pos, w=fov
-    camera_target: [f32; 4],    // xyz=target, w=time
-    resolution: [f32; 4],       // x=w, y=h, z=space_type, w=selected_screen
-    params: [f32; 4],           // x=screen_count, y=ambient, z=0, w=transition
-    screen0: [f32; 4],          // xyz=position, w=playing
+    camera_pos: [f32; 4],    // xyz=pos, w=fov
+    camera_target: [f32; 4], // xyz=target, w=time
+    resolution: [f32; 4],    // x=w, y=h, z=space_type, w=selected_screen
+    params: [f32; 4],        // x=screen_count, y=ambient, z=0, w=transition
+    screen0: [f32; 4],       // xyz=position, w=playing
     screen1: [f32; 4],
     screen2: [f32; 4],
     screen3: [f32; 4],
@@ -56,14 +56,54 @@ struct Movie {
 }
 
 const MOVIES: &[Movie] = &[
-    Movie { title: "Inception",       genre: "Sci-Fi",     rating: 8.8, year: 2010 },
-    Movie { title: "Interstellar",    genre: "Sci-Fi",     rating: 8.6, year: 2014 },
-    Movie { title: "The Matrix",      genre: "Action",     rating: 8.7, year: 1999 },
-    Movie { title: "Spirited Away",   genre: "Animation",  rating: 8.6, year: 2001 },
-    Movie { title: "2001: A Space Odyssey", genre: "Sci-Fi", rating: 8.3, year: 1968 },
-    Movie { title: "Blade Runner",    genre: "Sci-Fi",     rating: 8.1, year: 1982 },
-    Movie { title: "Arrival",         genre: "Sci-Fi",     rating: 7.9, year: 2016 },
-    Movie { title: "TENET",           genre: "Action",     rating: 7.3, year: 2020 },
+    Movie {
+        title: "Inception",
+        genre: "Sci-Fi",
+        rating: 8.8,
+        year: 2010,
+    },
+    Movie {
+        title: "Interstellar",
+        genre: "Sci-Fi",
+        rating: 8.6,
+        year: 2014,
+    },
+    Movie {
+        title: "The Matrix",
+        genre: "Action",
+        rating: 8.7,
+        year: 1999,
+    },
+    Movie {
+        title: "Spirited Away",
+        genre: "Animation",
+        rating: 8.6,
+        year: 2001,
+    },
+    Movie {
+        title: "2001: A Space Odyssey",
+        genre: "Sci-Fi",
+        rating: 8.3,
+        year: 1968,
+    },
+    Movie {
+        title: "Blade Runner",
+        genre: "Sci-Fi",
+        rating: 8.1,
+        year: 1982,
+    },
+    Movie {
+        title: "Arrival",
+        genre: "Sci-Fi",
+        rating: 7.9,
+        year: 2016,
+    },
+    Movie {
+        title: "TENET",
+        genre: "Action",
+        rating: 7.3,
+        year: 2020,
+    },
 ];
 
 struct ScreenState {
@@ -77,29 +117,29 @@ struct ScreenState {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum TheaterSpace {
     HyperbolicLobby = 0,
-    SphericalDome   = 1,
-    EscherTheater   = 2,
-    PersonalPocket  = 3,
-    SocialHub       = 4,
+    SphericalDome = 1,
+    EscherTheater = 2,
+    PersonalPocket = 3,
+    SocialHub = 4,
 }
 
 impl TheaterSpace {
     fn name(self) -> &'static str {
         match self {
             Self::HyperbolicLobby => "Hyperbolic Lobby",
-            Self::SphericalDome   => "Spherical Dome",
-            Self::EscherTheater   => "Escher Theater",
-            Self::PersonalPocket  => "Personal Pocket",
-            Self::SocialHub       => "Social Hub",
+            Self::SphericalDome => "Spherical Dome",
+            Self::EscherTheater => "Escher Theater",
+            Self::PersonalPocket => "Personal Pocket",
+            Self::SocialHub => "Social Hub",
         }
     }
     fn icon(self) -> &'static str {
         match self {
             Self::HyperbolicLobby => "🟣",
-            Self::SphericalDome   => "⭐",
-            Self::EscherTheater   => "🔄",
-            Self::PersonalPocket  => "🏠",
-            Self::SocialHub       => "👥",
+            Self::SphericalDome => "⭐",
+            Self::EscherTheater => "🔄",
+            Self::PersonalPocket => "🏠",
+            Self::SocialHub => "👥",
         }
     }
 }
@@ -118,40 +158,50 @@ impl TheaterAudio {
         let (stream, handle) = OutputStream::try_default().ok()?;
         let ambient = Sink::try_new(&handle).ok()?;
         ambient.set_volume(0.0);
-        Some(Self { _stream: stream, handle, ambient_sink: ambient, current_space: -1 })
+        Some(Self {
+            _stream: stream,
+            handle,
+            ambient_sink: ambient,
+            current_space: -1,
+        })
     }
 
     fn update_space(&mut self, space: TheaterSpace) {
         let idx = space as i32;
-        if idx == self.current_space { return; }
+        if idx == self.current_space {
+            return;
+        }
         self.current_space = idx;
         self.ambient_sink.stop();
         self.ambient_sink = Sink::try_new(&self.handle).unwrap();
         self.ambient_sink.set_volume(0.05);
 
         let (f1, f2) = match space {
-            TheaterSpace::HyperbolicLobby => (65.4, 98.0),    // Dark C2 + G2
-            TheaterSpace::SphericalDome   => (130.8, 196.0),   // Celestial C3 + G3
-            TheaterSpace::EscherTheater   => (87.3, 116.5),    // Mysterious F2 + Bb2
-            TheaterSpace::PersonalPocket  => (110.0, 165.0),   // Warm A2 + E3
-            TheaterSpace::SocialHub       => (98.0, 146.8),    // Social G2 + D3
+            TheaterSpace::HyperbolicLobby => (65.4, 98.0),  // Dark C2 + G2
+            TheaterSpace::SphericalDome => (130.8, 196.0),  // Celestial C3 + G3
+            TheaterSpace::EscherTheater => (87.3, 116.5),   // Mysterious F2 + Bb2
+            TheaterSpace::PersonalPocket => (110.0, 165.0), // Warm A2 + E3
+            TheaterSpace::SocialHub => (98.0, 146.8),       // Social G2 + D3
         };
 
         let s1 = rodio::source::SineWave::new(f1)
-            .amplify(0.4).fade_in(Duration::from_secs(3));
+            .amplify(0.4)
+            .fade_in(Duration::from_secs(3));
         self.ambient_sink.append(s1);
 
         if let Ok(s) = Sink::try_new(&self.handle) {
             s.set_volume(0.035);
             let s2 = rodio::source::SineWave::new(f2)
-                .amplify(0.25).fade_in(Duration::from_secs(4));
+                .amplify(0.25)
+                .fade_in(Duration::from_secs(4));
             s.append(s2);
             s.detach();
         }
         if let Ok(s) = Sink::try_new(&self.handle) {
             s.set_volume(0.02);
             let s3 = rodio::source::SineWave::new(f1 * 0.5)
-                .amplify(0.3).fade_in(Duration::from_secs(5));
+                .amplify(0.3)
+                .fade_in(Duration::from_secs(5));
             s.append(s3);
             s.detach();
         }
@@ -174,8 +224,7 @@ impl TheaterAudio {
     fn play_select(&self) {
         if let Ok(s) = Sink::try_new(&self.handle) {
             s.set_volume(0.2);
-            let t = rodio::source::SineWave::new(660.0)
-                .take_duration(Duration::from_millis(50));
+            let t = rodio::source::SineWave::new(660.0).take_duration(Duration::from_millis(50));
             s.append(t);
             s.detach();
         }
@@ -184,10 +233,8 @@ impl TheaterAudio {
     fn play_toggle(&self) {
         if let Ok(s) = Sink::try_new(&self.handle) {
             s.set_volume(0.2);
-            let t1 = rodio::source::SineWave::new(440.0)
-                .take_duration(Duration::from_millis(60));
-            let t2 = rodio::source::SineWave::new(660.0)
-                .take_duration(Duration::from_millis(80));
+            let t1 = rodio::source::SineWave::new(440.0).take_duration(Duration::from_millis(60));
+            let t2 = rodio::source::SineWave::new(660.0).take_duration(Duration::from_millis(80));
             s.append(t1);
             s.append(t2);
             s.detach();
@@ -345,17 +392,18 @@ impl VRTheater {
 
     fn update_uniform(&mut self, width: f32, height: f32, time: f32) {
         let (yaw, pitch) = self.camera_rot;
-        let forward = cgmath::Vector3::new(
-            yaw.sin() * pitch.cos(),
-            -pitch.sin(),
-            yaw.cos() * pitch.cos(),
-        );
+        let forward = cgmath::Vector3::new(yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos());
         let target = self.camera_pos + forward * 5.0;
 
         self.uniform.camera_pos = [self.camera_pos.x, self.camera_pos.y, self.camera_pos.z, 1.5];
         self.uniform.camera_target = [target.x, target.y, target.z, time];
         self.uniform.resolution = [width, height, self.space as u32 as f32, self.selected as f32];
-        self.uniform.params = [self.screens.len().min(8) as f32, self.ambient, 0.0, self.transition];
+        self.uniform.params = [
+            self.screens.len().min(8) as f32,
+            self.ambient,
+            0.0,
+            self.transition,
+        ];
 
         // Decay transition flash
         self.transition = (self.transition - 0.03).max(0.0);
@@ -374,8 +422,12 @@ impl VRTheater {
         for (i, slot) in screen_data.into_iter().enumerate() {
             if i < self.screens.len() {
                 let s = &self.screens[i];
-                *slot = [s.position[0], s.position[1], s.position[2],
-                         if s.playing { 1.0 } else { 0.0 }];
+                *slot = [
+                    s.position[0],
+                    s.position[1],
+                    s.position[2],
+                    if s.playing { 1.0 } else { 0.0 },
+                ];
             } else {
                 *slot = [0.0, -100.0, 0.0, 0.0]; // hidden
             }
@@ -383,7 +435,9 @@ impl VRTheater {
     }
 
     fn handle_keyboard(&mut self, key: KeyCode, pressed: bool) {
-        if !pressed { return; }
+        if !pressed {
+            return;
+        }
         let (yaw, _) = self.camera_rot;
         let forward = cgmath::Vector3::new(yaw.sin(), 0.0, yaw.cos());
         let right = cgmath::Vector3::new(yaw.cos(), 0.0, -yaw.sin());
@@ -422,7 +476,9 @@ impl VRTheater {
     }
 
     fn cycle_selected(&mut self) -> bool {
-        if self.screens.is_empty() { return false; }
+        if self.screens.is_empty() {
+            return false;
+        }
         self.selected = (self.selected + 1) % self.screens.len();
         true
     }
@@ -431,13 +487,17 @@ impl VRTheater {
         if self.selected < self.screens.len() {
             self.screens[self.selected].playing = !self.screens[self.selected].playing;
             true
-        } else { false }
+        } else {
+            false
+        }
     }
 
     fn current_movie_title(&self) -> &'static str {
         if self.selected < self.screens.len() {
             MOVIES[self.screens[self.selected].movie_idx].title
-        } else { "?" }
+        } else {
+            "?"
+        }
     }
 }
 
@@ -468,31 +528,52 @@ async fn run() {
     let window = WinitWindowBuilder::new()
         .with_title("VR Netflix — Hyperbolic Cinema")
         .with_inner_size(winit::dpi::LogicalSize::new(1280, 720))
-        .build(&event_loop).unwrap();
+        .build(&event_loop)
+        .unwrap();
     let window = Arc::new(window);
-    window.set_cursor_grab(winit::window::CursorGrabMode::Confined)
-        .or_else(|_| window.set_cursor_grab(winit::window::CursorGrabMode::Locked)).ok();
+    window
+        .set_cursor_grab(winit::window::CursorGrabMode::Confined)
+        .or_else(|_| window.set_cursor_grab(winit::window::CursorGrabMode::Locked))
+        .ok();
     window.set_cursor_visible(false);
 
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: wgpu::Backends::all(), ..Default::default() });
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::all(),
+        ..Default::default()
+    });
     let surface = instance.create_surface(window.clone()).unwrap();
-    let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
-        compatible_surface: Some(&surface), force_fallback_adapter: false,
-    }).await.unwrap();
-    let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("Theater"), required_features: wgpu::Features::empty(),
-        required_limits: wgpu::Limits::default(),
-    }, None).await.unwrap();
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+        })
+        .await
+        .unwrap();
+    let (device, queue) = adapter
+        .request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("Theater"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+            },
+            None,
+        )
+        .await
+        .unwrap();
 
     let size = window.inner_size();
-    let mut config = surface.get_default_config(&adapter, size.width, size.height).unwrap();
+    let mut config = surface
+        .get_default_config(&adapter, size.width, size.height)
+        .unwrap();
     config.present_mode = wgpu::PresentMode::Fifo;
     surface.configure(&device, &config);
 
     let mut theater = VRTheater::new();
     let mut audio = TheaterAudio::new();
-    if audio.is_some() { println!("🔊 Audio initialized"); }
+    if audio.is_some() {
+        println!("🔊 Audio initialized");
+    }
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("Theater Shader"),
@@ -511,35 +592,55 @@ async fn run() {
             visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Buffer {
                 ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false, min_binding_size: None,
+                has_dynamic_offset: false,
+                min_binding_size: None,
             },
             count: None,
         }],
     });
     let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None, layout: &bgl,
-        entries: &[wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() }],
+        label: None,
+        layout: &bgl,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buf.as_entire_binding(),
+        }],
     });
     theater.buffer = Some(buf);
     theater.bind_group = Some(bg);
 
     let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: None, bind_group_layouts: &[&bgl], push_constant_ranges: &[],
+        label: None,
+        bind_group_layouts: &[&bgl],
+        push_constant_ranges: &[],
     });
     let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: None, layout: Some(&pl),
-        vertex: wgpu::VertexState { module: &shader, entry_point: "vs_main", buffers: &[] },
+        label: None,
+        layout: Some(&pl),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: "vs_main",
+            buffers: &[],
+        },
         fragment: Some(wgpu::FragmentState {
-            module: &shader, entry_point: "fs_main",
+            module: &shader,
+            entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
                 format: config.format,
                 blend: Some(wgpu::BlendState::REPLACE),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
-        primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, ..Default::default() },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            ..Default::default()
+        },
         depth_stencil: None,
-        multisample: wgpu::MultisampleState { count: 1, mask: !0, alpha_to_coverage_enabled: false },
+        multisample: wgpu::MultisampleState {
+            count: 1,
+            mask: !0,
+            alpha_to_coverage_enabled: false,
+        },
         multiview: None,
     });
 
@@ -547,8 +648,13 @@ async fn run() {
     let mut frame_count = 0u32;
 
     // Print initial state
-    println!("{} {} | {} screens | 🎬 {}", theater.space.icon(), theater.space.name(),
-        theater.screens.len(), theater.current_movie_title());
+    println!(
+        "{} {} | {} screens | 🎬 {}",
+        theater.space.icon(),
+        theater.space.name(),
+        theater.screens.len(),
+        theater.current_movie_title()
+    );
 
     let _ = event_loop.run(move |event, target| {
         target.set_control_flow(ControlFlow::Poll);
@@ -557,14 +663,18 @@ async fn run() {
                 WinitWindowEvent::CloseRequested => target.exit(),
                 WinitWindowEvent::Resized(s) => {
                     if s.width > 0 && s.height > 0 {
-                        config.width = s.width; config.height = s.height;
+                        config.width = s.width;
+                        config.height = s.height;
                         surface.configure(&device, &config);
                     }
                 }
                 WinitWindowEvent::KeyboardInput { event, .. } => {
                     if let PhysicalKey::Code(kc) = event.physical_key {
                         if event.state == ElementState::Pressed {
-                            if kc == KeyCode::Escape { target.exit(); return; }
+                            if kc == KeyCode::Escape {
+                                target.exit();
+                                return;
+                            }
 
                             // Space switching
                             let new_space = match kc {
@@ -578,20 +688,34 @@ async fn run() {
                             if let Some(sp) = new_space {
                                 if sp != theater.space {
                                     theater.setup_space(sp);
-                                    if let Some(ref a) = audio { a.play_transition(); }
-                                    println!("\n{} Entering {} | {} screens",
-                                        sp.icon(), sp.name(), theater.screens.len());
+                                    if let Some(ref a) = audio {
+                                        a.play_transition();
+                                    }
+                                    println!(
+                                        "\n{} Entering {} | {} screens",
+                                        sp.icon(),
+                                        sp.name(),
+                                        theater.screens.len()
+                                    );
                                 }
                             }
 
                             // Tab = cycle selection
                             if kc == KeyCode::Tab {
                                 if theater.cycle_selected() {
-                                    if let Some(ref a) = audio { a.play_select(); }
+                                    if let Some(ref a) = audio {
+                                        a.play_select();
+                                    }
                                     let m = &MOVIES[theater.screens[theater.selected].movie_idx];
-                                    let status = if theater.screens[theater.selected].playing { "▶" } else { "⏸" };
-                                    println!("  → [{}] {} {} ({}) ★{:.1}", status,
-                                        m.title, m.genre, m.year, m.rating);
+                                    let status = if theater.screens[theater.selected].playing {
+                                        "▶"
+                                    } else {
+                                        "⏸"
+                                    };
+                                    println!(
+                                        "  → [{}] {} {} ({}) ★{:.1}",
+                                        status, m.title, m.genre, m.year, m.rating
+                                    );
                                 }
                             }
 
@@ -599,7 +723,11 @@ async fn run() {
                         }
                     }
                 }
-                WinitWindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
+                WinitWindowEvent::MouseInput {
+                    state: ElementState::Pressed,
+                    button: MouseButton::Left,
+                    ..
+                } => {
                     if theater.toggle_playing() {
                         let playing = theater.screens[theater.selected].playing;
                         let m = &MOVIES[theater.screens[theater.selected].movie_idx];
@@ -608,7 +736,9 @@ async fn run() {
                         } else {
                             println!("  ⏸ Paused: {}", m.title);
                         }
-                        if let Some(ref a) = audio { a.play_toggle(); }
+                        if let Some(ref a) = audio {
+                            a.play_toggle();
+                        }
                     }
                 }
                 WinitWindowEvent::RedrawRequested => {
@@ -617,20 +747,26 @@ async fn run() {
 
                     theater.update_uniform(config.width as f32, config.height as f32, elapsed);
 
-                    if let Some(ref mut a) = audio { a.update_space(theater.space); }
+                    if let Some(ref mut a) = audio {
+                        a.update_space(theater.space);
+                    }
 
                     if let Some(ref b) = theater.buffer {
                         queue.write_buffer(b, 0, bytemuck::cast_slice(&[theater.uniform]));
                     }
 
                     let output = surface.get_current_texture().unwrap();
-                    let cv = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
-                    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+                    let cv = output
+                        .texture
+                        .create_view(&wgpu::TextureViewDescriptor::default());
+                    let mut enc =
+                        device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
                     {
                         let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: None,
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &cv, resolve_target: None,
+                                view: &cv,
+                                resolve_target: None,
                                 ops: wgpu::Operations {
                                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                                     store: wgpu::StoreOp::Store,
@@ -641,7 +777,9 @@ async fn run() {
                             timestamp_writes: None,
                         });
                         rp.set_pipeline(&pipeline);
-                        if let Some(ref bg) = theater.bind_group { rp.set_bind_group(0, bg, &[]); }
+                        if let Some(ref bg) = theater.bind_group {
+                            rp.set_bind_group(0, bg, &[]);
+                        }
                         rp.draw(0..6, 0..1);
                     }
                     queue.submit(std::iter::once(enc.finish()));
@@ -650,22 +788,35 @@ async fn run() {
                     if frame_count % 120 == 0 {
                         let fps = frame_count as f32 / elapsed;
                         let playing_count = theater.screens.iter().filter(|s| s.playing).count();
-                        println!("{} {} | 📺{}+{}▶ | 🎬{} | 💡{:.1} | {:.0}fps",
-                            theater.space.icon(), theater.space.name(),
-                            theater.screens.len(), playing_count,
-                            theater.current_movie_title(), theater.ambient, fps);
+                        println!(
+                            "{} {} | 📺{}+{}▶ | 🎬{} | 💡{:.1} | {:.0}fps",
+                            theater.space.icon(),
+                            theater.space.name(),
+                            theater.screens.len(),
+                            playing_count,
+                            theater.current_movie_title(),
+                            theater.ambient,
+                            fps
+                        );
                     }
                     window.request_redraw();
                 }
                 _ => {}
             },
-            Event::DeviceEvent { event: DeviceEvent::MouseMotion { delta }, .. } => {
+            Event::DeviceEvent {
+                event: DeviceEvent::MouseMotion { delta },
+                ..
+            } => {
                 theater.handle_mouse_motion(delta.0, delta.1);
             }
-            Event::AboutToWait => { window.request_redraw(); }
+            Event::AboutToWait => {
+                window.request_redraw();
+            }
             _ => {}
         }
     });
 }
 
-fn main() { pollster::block_on(run()); }
+fn main() {
+    pollster::block_on(run());
+}

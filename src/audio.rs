@@ -14,11 +14,13 @@
 //! ```
 
 pub mod spatial;
-pub use spatial::{AudioListener, SpatialSoundSource, AttenuationModel, SpatializedAudioSample, SpatialAudioEngine};
+pub use spatial::{
+    AttenuationModel, AudioListener, SpatialAudioEngine, SpatialSoundSource, SpatializedAudioSample,
+};
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::io::BufReader;
+use std::path::{Path, PathBuf};
 
 /// Handle to a playing sound effect (for stop/volume control).
 pub struct SfxHandle {
@@ -27,11 +29,17 @@ pub struct SfxHandle {
 
 impl SfxHandle {
     /// Stop this sound effect.
-    pub fn stop(&self) { self.sink.stop(); }
+    pub fn stop(&self) {
+        self.sink.stop();
+    }
     /// Set volume (0.0 = silent, 1.0 = normal).
-    pub fn set_volume(&self, vol: f32) { self.sink.set_volume(vol); }
+    pub fn set_volume(&self, vol: f32) {
+        self.sink.set_volume(vol);
+    }
     /// Check if still playing.
-    pub fn is_playing(&self) -> bool { !self.sink.empty() }
+    pub fn is_playing(&self) -> bool {
+        !self.sink.empty()
+    }
 }
 
 /// Main audio engine.
@@ -47,24 +55,24 @@ pub struct AudioEngine {
 }
 
 impl Default for AudioEngine {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AudioEngine {
     /// Create a new audio engine. Initializes the audio output device.
     pub fn new() -> Self {
         match rodio::OutputStream::try_default() {
-            Ok((stream, handle)) => {
-                Self {
-                    stream: Some(stream),
-                    stream_handle: Some(handle),
-                    music_sink: None,
-                    music_volume: 0.7,
-                    sfx_volume: 1.0,
-                    preloaded: HashMap::new(),
-                    initialized: true,
-                }
-            }
+            Ok((stream, handle)) => Self {
+                stream: Some(stream),
+                stream_handle: Some(handle),
+                music_sink: None,
+                music_volume: 0.7,
+                sfx_volume: 1.0,
+                preloaded: HashMap::new(),
+                initialized: true,
+            },
             Err(e) => {
                 eprintln!("⚠️ Audio init failed: {e}. Running without sound.");
                 Self {
@@ -81,7 +89,9 @@ impl AudioEngine {
     }
 
     /// Whether audio is available.
-    pub fn is_available(&self) -> bool { self.initialized }
+    pub fn is_available(&self) -> bool {
+        self.initialized
+    }
 
     /// Preload a sound for instant playback later.
     /// ```no_run
@@ -124,11 +134,17 @@ impl AudioEngine {
         };
         let file = match std::fs::File::open(path) {
             Ok(f) => f,
-            Err(e) => { eprintln!("⚠️ Music load failed: {e}"); return; }
+            Err(e) => {
+                eprintln!("⚠️ Music load failed: {e}");
+                return;
+            }
         };
         let source = match rodio::Decoder::new(BufReader::new(file)) {
             Ok(s) => s,
-            Err(e) => { eprintln!("⚠️ Music decode failed: {e}"); return; }
+            Err(e) => {
+                eprintln!("⚠️ Music decode failed: {e}");
+                return;
+            }
         };
         let sink = match rodio::Sink::try_new(handle) {
             Ok(s) => s,
@@ -174,14 +190,21 @@ impl AudioEngine {
     }
 
     /// Get current music volume.
-    pub fn music_volume(&self) -> f32 { self.music_volume }
+    pub fn music_volume(&self) -> f32 {
+        self.music_volume
+    }
 
     /// Get current SFX volume.
-    pub fn sfx_volume(&self) -> f32 { self.sfx_volume }
+    pub fn sfx_volume(&self) -> f32 {
+        self.sfx_volume
+    }
 
     /// Check if music is currently playing.
     pub fn is_music_playing(&self) -> bool {
-        self.music_sink.as_ref().map(|s| !s.empty() && !s.is_paused()).unwrap_or(false)
+        self.music_sink
+            .as_ref()
+            .map(|s| !s.empty() && !s.is_paused())
+            .unwrap_or(false)
     }
 
     /// Stop all audio.
