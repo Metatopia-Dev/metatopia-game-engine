@@ -1,3 +1,6 @@
+include:
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
 image: rust:latest
 
 stages:
@@ -11,3 +14,8 @@ rust_quality_gate:
     - cargo clippy --lib --bin metatopia --tests -- -D warnings
     - cargo test --lib --tests
     - cargo check --examples
+
+# Secret Detection's template job uses `stage: test`, which this pipeline does not define.
+secret_detection:
+  stage: .pre
+  tags: [secret-detection]
