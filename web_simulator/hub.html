@@ -62,8 +62,10 @@
     <button class="btn active" id="tab-bh" onclick="setMode(0)">1. SCHWARZSCHILD BLACK HOLE (GR)</button>
     <button class="btn" id="tab-wh" onclick="setMode(1)">2. MORRIS-THORNE WORMHOLE</button>
     <button class="btn" id="tab-pz" onclick="setMode(2)">3. CHRONO-PORTAL PUZZLE</button>
-    <a class="btn" href="non_euclidean_portal.html">4. 5-SCENE HYPERBOLIC / KLEIN EXPLORER ↗</a>
-    <a class="btn" href="index.html">5. SILICON PHOTONICS LAB ↗</a>
+    <button class="btn" id="tab-kerr" onclick="setMode(3)">4. KERR ERGOSPHERE (SPIN)</button>
+    <button class="btn" id="tab-photonics" onclick="setMode(4)">5. MZI SILICON PHOTONICS</button>
+    <a class="btn" href="non_euclidean_portal.html">6. HYPERBOLIC / KLEIN EXPLORER ↗</a>
+    <a class="btn" href="index.html">7. SILICON PHOTONICS LAB ↗</a>
     <button class="btn" id="audio-btn" onclick="toggleAudio()">🔊 128 BPM SYNTH</button>
   </div>
 </div>
@@ -115,15 +117,21 @@ function setMode(m) {
   document.getElementById('tab-bh').classList.toggle('active', m === 0);
   document.getElementById('tab-wh').classList.toggle('active', m === 1);
   document.getElementById('tab-pz').classList.toggle('active', m === 2);
+  document.getElementById('tab-kerr').classList.toggle('active', m === 3);
+  document.getElementById('tab-photonics').classList.toggle('active', m === 4);
   const titles = [
     'TRACK 1: SCHWARZSCHILD NULL GEODESIC LENSING',
     'TRACK 1B: MORRIS-THORNE TRAVERSABLE WORMHOLE',
-    'TRACK 2: CHRONO-PORTAL 5-CHAMBER PUZZLE ARENA'
+    'TRACK 2: CHRONO-PORTAL 5-CHAMBER PUZZLE ARENA',
+    'TRACK 4: KERR SPINNING BLACK HOLE & ERGOSPHERE',
+    'TRACK 5: COUPLED MZI SILICON PHOTONICS INTERFEROMETER'
   ];
   const descs = [
     'Real-time 4D Lorentzian null geodesic integration with photon sphere at r_ph = 1.5 r_s, ISCO at 3.0 r_s, and relativistic Doppler beaming δ⁴.',
     'Ellis / Morris-Thorne wormhole ds² = -c²dt² + dl² + (b₀² + l²)dΩ² connecting Chart 0 (Cyan/Gold Universe) through throat l = 0 to Chart 1 (Magenta/Emerald Universe).',
-    'Interactive Non-Euclidean laser routing, scale-changing portal apertures, and Klein Bottle K³ chirality inversion.'
+    'Interactive Non-Euclidean laser routing, scale-changing portal apertures, and Klein Bottle K³ chirality inversion.',
+    'Kerr metric with Lense-Thirring frame-dragging ω(r) = 2Ma/(r³+a²r+2Ma²), asymmetric prograde/retrograde photon ring, translucent ergosphere shell r_ergo(θ), and Penrose energy extraction η(a*).',
+    'Directional coupler + dual-arm Mach-Zehnder Interferometer (MZI) waveguides with thermo-optic phase shift Δφ and live constructive/destructive interference I_bar = sin²(Δφ/2), I_cross = cos²(Δφ/2).'
   ];
   document.getElementById('mode-title').textContent = titles[m];
   document.getElementById('mode-desc').textContent = descs[m];
@@ -134,6 +142,8 @@ function applyHashRoute() {
   if (h === '#relativity') setMode(0);
   else if (h === '#wormhole') setMode(1);
   else if (h === '#puzzle') setMode(2);
+  else if (h === '#kerr') setMode(3);
+  else if (h === '#photonics') setMode(4);
 }
 window.addEventListener('hashchange', applyHashRoute);
 applyHashRoute();
@@ -241,7 +251,7 @@ void main() {
     }
     float throatGlow = exp(-pow(length(cross(ro, rd)) - b0, 2.0) * 3.5);
     col = starfield(vel, chart) + throatGlow * vec3(0.0, 0.95, 1.0) * 0.85;
-  } else {
+  } else if (u_mode == 2) {
     // Chrono-Portal Non-Euclidean Laser & Klein Chirality Arena
     float r = length(uv);
     float portalRing = exp(-pow(r - 0.55, 2.0) * 60.0);
@@ -251,6 +261,100 @@ void main() {
     // Geodesic Laser Beam
     float laser = exp(-pow( abs(uv.y - 0.12 * sin(uv.x * 4.0 + u_time * 3.0)), 2.0 ) * 900.0);
     col += portalRing * vec3(0.0, 0.98, 1.0) * 1.4 + laser * vec3(1.0, 0.15, 0.65) * 1.3;
+  } else if (u_mode == 3) {
+    // Kerr Spinning Black Hole & Ergosphere (Lense-Thirring Frame-Dragging)
+    float M = 0.5 * u_rs;
+    float aStar = clamp((u_k + 2.0) * 0.2475, 0.0, 0.99);
+    float a = aStar * M;
+    float rPlus = M * (1.0 + sqrt(max(1.0 - aStar * aStar, 0.001)));
+
+    vec3 pos = ro;
+    vec3 vel = rd;
+    bool captured = false;
+    vec3 diskAccum = vec3(0.0);
+    vec3 ergoAccum = vec3(0.0);
+
+    for (int i = 0; i < 96; i++) {
+      float r = length(pos);
+      if (r <= rPlus) { captured = true; break; }
+
+      float cosTheta = clamp(pos.y / max(r, 0.001), -1.0, 1.0);
+      float rErgo = M * (1.0 + sqrt(max(1.0 - aStar * aStar * cosTheta * cosTheta, 0.001)));
+
+      // Translucent Ergosphere Shell Glow
+      if (r < rErgo && r > rPlus) {
+        float shell = exp(-abs(r - rErgo) * 6.0);
+        ergoAccum += vec3(0.45, 0.18, 0.95) * shell * 0.055;
+      }
+
+      // Gravitational Binet bending + Lense-Thirring azimuthal frame-dragging
+      vec3 hVec = cross(pos, vel);
+      float h2 = dot(hVec, hVec);
+      vec3 acc = -1.5 * u_rs * h2 * pos / pow(max(r, 0.001), 5.0);
+      float omega = (2.0 * M * a) / max(r * r * r + a * a * r + 2.0 * M * a * a, 0.001);
+      vec3 dragDir = normalize(vec3(-pos.z, 0.0, pos.x) + vec3(1e-5, 0.0, 0.0));
+
+      float prevY = pos.y;
+      float dt = clamp(0.055 * r, 0.02, 0.17);
+      vel = normalize(vel + acc * dt + dragDir * omega * dt * 2.4);
+      pos += vel * dt;
+
+      // Asymmetric prograde/retrograde Kerr accretion disk & Doppler shift
+      if (prevY * pos.y <= 0.0) {
+        float diskR = length(pos.xz);
+        float rPro = rPlus * (1.35 - 0.35 * aStar);
+        if (diskR > rPro && diskR < 6.0 * u_rs) {
+          float beta = sqrt(clamp(M / max(diskR - M, 0.05), 0.0, 0.85));
+          vec3 tangent = normalize(vec3(-pos.z, 0.0, pos.x));
+          float cosT = dot(tangent, -vel);
+          float gamma = 1.0 / sqrt(max(1.0 - beta * beta, 0.04));
+          float doppler = 1.0 / max(gamma * (1.0 - (beta + omega * 0.5) * cosT), 0.12);
+          float beam = pow(clamp(doppler, 0.3, 2.6), 3.4);
+          float spiral = 0.6 + 0.4 * sin(diskR * 11.0 - atan(pos.z, pos.x) * 2.0 - u_time * (4.0 + aStar * 4.0));
+          vec3 diskCol = mix(vec3(1.0, 0.25, 0.08), vec3(0.15, 0.95, 1.0), clamp((doppler - 0.75) * 0.85, 0.0, 1.0));
+          diskAccum += diskCol * beam * spiral * 0.52;
+        }
+      }
+    }
+    col = (!captured ? starfield(vel, 0) : vec3(0.0)) + diskAccum + ergoAccum;
+  } else {
+    // Coupled MZI Silicon Photonics Interferometer (I_bar = sin^2(dphi/2), I_cross = cos^2(dphi/2))
+    float dphi = u_k * 3.14159265;
+    float iBar = pow(sin(0.5 * dphi), 2.0);
+    float iCross = pow(cos(0.5 * dphi), 2.0);
+    float lambdaScale = clamp(u_rs, 0.3, 2.2);
+
+    // Dual-arm Mach-Zehnder waveguide geometry in [-1, 1]
+    float x = uv.x;
+    float y = uv.y;
+    float armY = 0.28 * smoothstep(0.65, 0.32, abs(x));
+    float wTop = exp(-pow(y - armY, 2.0) * 1400.0);
+    float wBot = exp(-pow(y + armY, 2.0) * 1400.0);
+
+    // Directional couplers at x = -0.5 and x = +0.5
+    float c1 = exp(-pow(x + 0.5, 2.0) * 90.0) * exp(-y * y * 60.0);
+    float c2 = exp(-pow(x - 0.5, 2.0) * 90.0) * exp(-y * y * 60.0);
+
+    // Thermo-optic heater pad on upper arm
+    float heater = step(-0.25, x) * step(x, 0.25) * exp(-pow(y - 0.34, 2.0) * 800.0);
+
+    // Propagating optical carrier wave
+    float waveTop = 0.55 + 0.45 * sin(x * 38.0 * lambdaScale - u_time * 9.0 + dphi);
+    float waveBot = 0.55 + 0.45 * sin(x * 38.0 * lambdaScale - u_time * 9.0);
+
+    // Output port modulation (x > 0.35)
+    float outMask = smoothstep(0.32, 0.55, x);
+    float inMask = 1.0 - outMask;
+    float topPower = inMask * 0.5 + outMask * iBar;
+    float botPower = inMask * 0.5 + outMask * iCross;
+
+    // Background silicon substrate & interference fringes
+    float fringe = 0.5 + 0.5 * cos(y * 26.0 * lambdaScale + dphi * 0.5 + x * 4.0 - u_time * 2.0);
+    col = vec3(0.015, 0.03, 0.06) + vec3(0.0, 0.08, 0.14) * fringe * 0.45;
+    col += wTop * waveTop * topPower * vec3(0.0, 0.95, 1.0) * 2.2;
+    col += wBot * waveBot * botPower * vec3(1.0, 0.22, 0.65) * 2.2;
+    col += (c1 + c2) * vec3(0.35, 0.85, 1.0) * 0.55;
+    col += heater * vec3(1.0, 0.55, 0.1) * (0.4 + 0.6 * abs(sin(dphi * 0.5)));
   }
 
   // ACES Tonemap
@@ -302,8 +406,23 @@ function render(now) {
 
   gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-  document.getElementById('telemetry-box').textContent =
-    `r_s = ${rs.toFixed(2)} | r_ph = ${(1.5 * rs).toFixed(2)} | ISCO = ${(3.0 * rs).toFixed(2)} | κ = ${k.toFixed(2)} | Geodesic = 96 steps`;
+  if (currentMode === 3) {
+    const m = 0.5 * rs;
+    const aStar = Math.max(0.0, Math.min(0.99, (k + 2.0) * 0.2475));
+    const rPlus = m * (1.0 + Math.sqrt(Math.max(0.0, 1.0 - aStar * aStar)));
+    const eta = 1.0 - Math.sqrt(0.5 * (1.0 + Math.sqrt(Math.max(0.0, 1.0 - aStar * aStar))));
+    document.getElementById('telemetry-box').textContent =
+      `a* = ${aStar.toFixed(3)} | r_+ = ${rPlus.toFixed(2)} | r_ergo(eq) = ${rs.toFixed(2)} | η(a*) = ${(eta * 100).toFixed(2)}%`;
+  } else if (currentMode === 4) {
+    const dphi = k * Math.PI;
+    const iBar = Math.pow(Math.sin(0.5 * dphi), 2);
+    const iCross = Math.pow(Math.cos(0.5 * dphi), 2);
+    document.getElementById('telemetry-box').textContent =
+      `Δφ = ${dphi.toFixed(2)} rad | I_bar = ${(iBar * 100).toFixed(1)}% | I_cross = ${(iCross * 100).toFixed(1)}% | λ = 1550 nm`;
+  } else {
+    document.getElementById('telemetry-box').textContent =
+      `r_s = ${rs.toFixed(2)} | r_ph = ${(1.5 * rs).toFixed(2)} | ISCO = ${(3.0 * rs).toFixed(2)} | κ = ${k.toFixed(2)} | Geodesic = 96 steps`;
+  }
 
   requestAnimationFrame(render);
 }
