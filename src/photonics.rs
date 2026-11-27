@@ -638,11 +638,13 @@ mod tests {
 
     #[test]
     fn test_thermo_optic_detuning_without_lock() {
-        let mut config = PhotonicsConfig::default();
-        config.auto_thermal_lock = false;
-        config.manual_tuning_power_mw = 0.0;
-        config.nominal_temperature_c = 40.0;
-        config.die_temperature_c = 75.0; // 35°C delta
+        let config = PhotonicsConfig {
+            auto_thermal_lock: false,
+            manual_tuning_power_mw: 0.0,
+            nominal_temperature_c: 40.0,
+            die_temperature_c: 75.0, // 35°C delta
+            ..Default::default()
+        };
 
         let mut sim = PhotonicsSimulator::new(config);
         sim.recalculate();
@@ -661,8 +663,10 @@ mod tests {
 
     #[test]
     fn test_photonic_compute_tops_and_efficiency() {
-        let mut config = PhotonicsConfig::default();
-        config.mode = ArchitectureMode::PhotonicAccelerator;
+        let config = PhotonicsConfig {
+            mode: ArchitectureMode::PhotonicAccelerator,
+            ..Default::default()
+        };
         let mut sim = PhotonicsSimulator::new(config);
         sim.recalculate();
 
@@ -685,5 +689,66 @@ mod tests {
         sim.recalculate();
         assert!(sim.metrics.optical_insertion_loss_db > 50.0);
         assert_eq!(sim.metrics.optical_ber, 0.5); // Link failure
+    }
+
+    #[test]
+    fn test_optical_power_budget_conservation_and_photocurrent() {
+        let cfg = PhotonicsConfig::default();
+        let sim = PhotonicsSimulator::new(cfg.clone());
+        let m = &sim.metrics;
+
+        // Exact dBm-to-mW & photocurrent conservation: I_ph = R * P_rx(mW)
+        let expected_loss_db = 2.0 * cfg.coupler_loss_db
+            + cfg.waveguide_loss_db_per_cm * cfg.waveguide_length_cm
+            + cfg.ring_drop_loss_db
+            + 0.5;
+        assert!((m.optical_insertion_loss_db - expected_loss_db).abs() < 1e-5);
+
+        let expected_rx_dbm = 10.0 * cfg.laser_power_mw.log10() - expected_loss_db;
+        assert!((m.received_power_dbm - expected_rx_dbm).abs() < 1e-5);
+
+        let expected_rx_mw = 10.0_f32.powf(expected_rx_dbm / 10.0);
+        assert!((m.received_power_uw - expected_rx_mw * 1000.0).abs() < 1e-2);
+        assert!((m.photocurrent_ma - cfg.photodetector_responsivity * expected_rx_mw).abs() < 1e-5);
+
+        // Energy-per-bit conservation: E_bit (pJ/bit) == P_opt (W) / BW_eff (Tbps)
+        let expected_ebit = m.optical_interconnect_power_watts / m.optical_effective_bandwidth_tbps;
+        assert!((m.optical_energy_per_bit_pj - expected_ebit).abs() < 1e-4);
+    }
+
+    #[test]
+    fn test_lorentzian_resonance_phase_symmetry_and_passivity() {
+        let base = PhotonicsConfig {
+            auto_thermal_lock: false,
+            manual_tuning_power_mw: 0.0,
+            nominal_temperature_c: 45.0,
+            ..Default::default()
+        };
+
+        // Zero detuning -> T = 1.0
+        let sim_locked = PhotonicsSimulator::new(PhotonicsConfig {
+            die_temperature_c: 45.0,
+            ..base.clone()
+        });
+        assert!((sim_locked.metrics.resonance_transmission_factor - 1.0).abs() < 1e-6);
+
+        // Symmetric +/- thermal shift produces identical Lorentzian transmission <= 1.0
+        let sim_hot = PhotonicsSimulator::new(PhotonicsConfig {
+            die_temperature_c: 55.0,
+            ..base.clone()
+        });
+        let sim_cold = PhotonicsSimulator::new(PhotonicsConfig {
+            die_temperature_c: 35.0,
+            ..base
+        });
+        assert!(
+            (sim_hot.metrics.resonance_transmission_factor - sim_cold.metrics.resonance_transmission_factor)
+                .abs()
+                < 1e-6
+        );
+        assert!(sim_hot.metrics.resonance_transmission_factor > 0.0);
+        assert!(sim_hot.metrics.resonance_transmission_factor < 1.0);
+        // Passivity invariant: effective bandwidth never exceeds raw WDM bandwidth
+        assert!(sim_hot.metrics.optical_effective_bandwidth_tbps <= sim_hot.metrics.optical_raw_bandwidth_tbps);
     }
 }

@@ -64,7 +64,7 @@ impl SchwarzschildBlackHole {
     /// Critical impact parameter for photon capture $b_{\text{crit}} = \frac{3\sqrt{3}}{2} r_s$
     #[inline]
     pub fn critical_impact_parameter(&self) -> f32 {
-        2.598_076_2 * self.schwarzschild_radius
+        2.598_076 * self.schwarzschild_radius
     }
 
     /// Gravitational time dilation / redshift factor $\sqrt{1 - r_s / r}$ for $r > r_s$
@@ -179,7 +179,7 @@ impl SchwarzschildBlackHole {
             let k4_x = v4;
             let k4_v = self.null_geodesic_acceleration(x4, v4);
 
-            x = x + (k1_x + k2_x * 2.0 + k3_x * 2.0 + k4_x) * (dt / 6.0);
+            x += (k1_x + k2_x * 2.0 + k3_x * 2.0 + k4_x) * (dt / 6.0);
             v = (v + (k1_v + k2_v * 2.0 + k3_v * 2.0 + k4_v) * (dt / 6.0)).normalize();
             points.push(x);
         }
@@ -433,5 +433,73 @@ mod tests {
             j_initial,
             j_final
         );
+    }
+
+    #[test]
+    fn test_schwarzschild_lorentz_factor_and_spacetime_invariants() {
+        let bh = SchwarzschildBlackHole::new(Point3::new(0.0, 0.0, 0.0), 2.0);
+        assert_eq!(bh.lapse_function(2.0), 0.0);
+        assert_eq!(bh.lapse_function(1.0), 0.0);
+
+        // Metric determinant invariant: g_tt * g_rr = -1 for r > r_s
+        let r = 8.0;
+        let alpha = bh.lapse_function(r);
+        let g_tt = -(alpha * alpha);
+        let g_rr = 1.0 / (1.0 - bh.schwarzschild_radius / r);
+        assert!((g_tt * g_rr + 1.0).abs() < 1e-6);
+
+        // Critical impact parameter b_crit = 3*sqrt(3)/2 * r_s and ISCO = 3 * r_s
+        let expected_b_crit = 1.5 * 3.0_f32.sqrt() * bh.schwarzschild_radius;
+        assert!((bh.critical_impact_parameter() - expected_b_crit).abs() < 1e-5);
+        assert!((bh.isco_radius() - 3.0 * bh.schwarzschild_radius).abs() < 1e-6);
+
+        // Weak-field deflection scales as 1 / b
+        let d1 = bh.weak_field_deflection_angle(40.0);
+        let d2 = bh.weak_field_deflection_angle(80.0);
+        assert!((d1 - 2.0 * d2).abs() < 1e-6);
+
+        // Transverse Doppler + gravitational redshift along disk spin axis (cos_theta = 0):
+        // delta = sqrt(1 - r_s/r) / gamma < 1, and intensity_boost = delta^4
+        let pos = Point3::new(6.0, 0.0, 0.0);
+        let (delta, boost) = bh.accretion_disk_doppler(pos, Vector3::new(0.0, -1.0, 0.0));
+        let r_pos = 6.0_f32;
+        let beta = (bh.schwarzschild_radius / (2.0 * (r_pos - bh.schwarzschild_radius))).sqrt();
+        let gamma = 1.0 / (1.0 - beta * beta).sqrt();
+        let expected_delta = bh.lapse_function(r_pos) / gamma;
+        assert!((delta - expected_delta).abs() < 1e-5);
+        assert!((boost - delta.powi(4)).abs() < 1e-5);
+        assert!(delta < 1.0);
+    }
+
+    #[test]
+    fn test_morris_thorne_embedding_and_chart_invariance() {
+        let wh = MorrisThorneWormhole::new(
+            ChartId(0),
+            ChartId(1),
+            Point3::new(0.0, 0.0, -10.0),
+            Point3::new(0.0, 0.0, 10.0),
+            1.5,
+        );
+        // Circumferential radius is symmetric and >= b_0
+        assert!((wh.circumferential_radius(0.0) - 1.5).abs() < 1e-6);
+        assert!((wh.circumferential_radius(3.0) - wh.circumferential_radius(-3.0)).abs() < 1e-6);
+        assert!((wh.embedding_z(1.5)).abs() < 1e-6);
+
+        let s_a = WormholeState {
+            l: 2.0,
+            theta: std::f32::consts::FRAC_PI_2,
+            phi: 0.0,
+            dl: 0.0,
+            dtheta: 0.0,
+            dphi: 0.0,
+        };
+        let (chart_a, pos_a) = wh.to_world_position(&s_a);
+        assert_eq!(chart_a, ChartId(0));
+        assert!(((pos_a - wh.throat_center_a).magnitude() - wh.circumferential_radius(2.0)).abs() < 1e-5);
+
+        let s_b = WormholeState { l: -2.0, ..s_a };
+        let (chart_b, pos_b) = wh.to_world_position(&s_b);
+        assert_eq!(chart_b, ChartId(1));
+        assert!(((pos_b - wh.throat_center_b).magnitude() - wh.circumferential_radius(-2.0)).abs() < 1e-5);
     }
 }
