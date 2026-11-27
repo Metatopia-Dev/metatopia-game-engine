@@ -257,7 +257,7 @@ impl ParticleSystem {
                 pos,
                 vel: dir * spd,
                 acc: Vector3::new(0.0, -9.81, 0.0),
-                rotation: rx * 3.14,
+                rotation: rx * std::f32::consts::PI,
                 angular_vel: ry * 4.0,
                 size_start: 0.25,
                 size_end: 0.02,
