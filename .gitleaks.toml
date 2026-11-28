@@ -1,0 +1,20 @@
+# gitleaks config: default rules + allowlist for generated noise.
+# Read by the local gitleaks pre-push gate and, via .gitlab/secret-detection-ruleset.toml,
+# by the GitLab Secret Detection job.
+title = "metatopia gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated or vendored files (Unity cache/il2cpp output, lockfiles, bundles)"
+paths = [
+  '''(^|/)Library/''',
+  '''(?i)(^|/)il2cpp[^/]*/''',
+  '''(?i)(^|/)Il2CppOutputProject/''',
+  '''(^|/)(node_modules|Temp|obj)/''',
+  '''\.min\.(js|css)$''',
+  '''\.js\.map$''',
+  '''(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|uv\.lock|poetry\.lock|Cargo\.lock)$''',
+  '''(^|/)(google-services\.json|GoogleService-Info\.plist)$''',
+]
