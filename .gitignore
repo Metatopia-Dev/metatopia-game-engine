@@ -97,3 +97,6 @@ node_modules/
 # macOS release bundles
 dist/
 
+
+# wasm-bindgen output (./web/portal/build.sh)
+web/portal/pkg/

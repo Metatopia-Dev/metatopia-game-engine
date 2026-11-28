@@ -4,7 +4,7 @@
 //! lifetime color/size curves, and dynamic mesh generation for GPU rendering.
 
 use crate::collision::CollisionWorld;
-use crate::quickstart::GameVertex;
+use crate::vertex::GameVertex;
 use cgmath::{InnerSpace, Vector3};
 
 /// 3D particle state

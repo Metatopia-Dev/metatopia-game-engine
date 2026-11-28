@@ -3,7 +3,7 @@
 //! Provides layout anchors (TopLeft, Center, BottomRight), health/progress bars,
 //! floating 3D world damage popups, crosshairs, and minimap radar blip batches.
 
-use crate::quickstart::GameVertex;
+use crate::vertex::GameVertex;
 
 /// Screen layout anchor points
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

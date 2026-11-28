@@ -13,12 +13,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - name: Formatting
-        run: cargo fmt --check
+        run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --lib --bin metatopia --tests -- -D warnings
       - name: Tests
         run: cargo test
       - name: Examples
         run: cargo check --examples
+      - name: Portable core + web portal
+        run: |
+          cargo clippy --lib --no-default-features -- -D warnings
+          cargo test -p metatopia_web_portal
+      - name: wasm32 web portal
+        run: cargo clippy -p metatopia_web_portal --target wasm32-unknown-unknown -- -D warnings

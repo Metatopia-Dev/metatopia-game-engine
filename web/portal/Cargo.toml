@@ -1,0 +1,35 @@
+[package]
+name = "metatopia_web_portal"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Browser (wasm32 + WebGPU) build of the Metatopia multi-chart portal ray-marcher"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Portable engine core only: no winit/egui/audio/scripting
+metatopia_engine = { path = "../..", default-features = false }
+bytemuck = "1.14"
+cgmath = "0.18"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "0.19", default-features = false, features = ["wgsl", "webgpu"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+console_error_panic_hook = "0.1"
+web-sys = { version = "0.3", features = [
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "KeyboardEvent",
+    "MouseEvent",
+    "Navigator",
+    "Performance",
+    "Window",
+    "console",
+] }

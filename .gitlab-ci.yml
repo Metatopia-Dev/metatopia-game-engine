@@ -10,10 +10,14 @@ rust_quality_gate:
   stage: verify
   script:
     - rustup component add rustfmt clippy
-    - cargo fmt --check
+    - rustup target add wasm32-unknown-unknown
+    - cargo fmt --all --check
     - cargo clippy --lib --bin metatopia --tests -- -D warnings
     - cargo test --lib --tests
     - cargo check --examples
+    - cargo clippy --lib --no-default-features -- -D warnings
+    - cargo test -p metatopia_web_portal
+    - cargo clippy -p metatopia_web_portal --target wasm32-unknown-unknown -- -D warnings
 
 # Secret Detection's template job uses `stage: test`, which this pipeline does not define.
 secret_detection:

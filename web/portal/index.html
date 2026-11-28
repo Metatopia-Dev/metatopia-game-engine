@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metatopia Portal Explorer — Rust + WebGPU</title>
+<style>
+  /* Palette inherited from web_simulator/style.css */
+  :root {
+    --bg-dark: #07090e;
+    --bg-panel: rgba(13, 17, 26, 0.88);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --cyan-glow: #00e5ff;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg-dark); color: var(--text-primary); font-family: var(--font-main); overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+  .bar {
+    position: fixed; left: 12px; right: 12px; height: 40px; display: flex; align-items: center; gap: 16px;
+    padding: 0 14px; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: 8px;
+    font-size: 13px; backdrop-filter: blur(6px);
+  }
+  #top { top: 12px; }
+  #bottom { bottom: 12px; color: var(--text-secondary); font-size: 12px; }
+  #top strong { color: var(--cyan-glow); font-weight: 600; }
+  #hud { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 15px; color: var(--text-secondary); }
+  #status:empty { display: none; }
+  kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--border-subtle); border-radius: 4px; }
+</style>
+</head>
+<body>
+<canvas id="portal-canvas"></canvas>
+<div class="bar" id="top"><strong>Metatopia</strong><span id="hud">Loading…</span></div>
+<div class="bar" id="bottom">
+  Click to look · <kbd>WASD</kbd> move · <kbd>Space</kbd>/<kbd>Shift</kbd> up/down · <kbd>1</kbd>–<kbd>5</kbd> scenes · <kbd>[</kbd>/<kbd>]</kbd> curvature
+</div>
+<div id="status">Loading WebAssembly…</div>
+<script type="module">
+  import init from "./pkg/metatopia_web_portal.js";
+  // wgpu 0.19 always sends `maxInterStageShaderComponents`, a limit current browsers have
+  // removed from WebGPU (requestDevice then rejects). Drop just that key; remove this shim
+  // once the engine moves to a wgpu release that no longer sends it.
+  if (window.GPUAdapter) {
+    const requestDevice = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = function (desc) {
+      if (desc && desc.requiredLimits) delete desc.requiredLimits.maxInterStageShaderComponents;
+      return requestDevice.call(this, desc);
+    };
+  }
+  if (!navigator.gpu) {
+    document.getElementById("status").textContent =
+      "This demo needs WebGPU (Chrome/Edge 113+, Safari 26+, or Firefox with WebGPU enabled).";
+  } else {
+    init().catch((e) => { document.getElementById("status").textContent = "Failed to load: " + e; });
+  }
+</script>
+</body>
+</html>

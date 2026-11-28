@@ -4,7 +4,7 @@
 //! Geodesic Domes, Heightmap Terrains, Planes, Rings, and 3D Arrows) ready for
 //! rendering or physics colliders.
 
-use crate::quickstart::GameVertex;
+use crate::vertex::GameVertex;
 use std::f32::consts::PI;
 
 /// Procedural 3D Mesh Generator

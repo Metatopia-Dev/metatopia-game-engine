@@ -8,15 +8,37 @@ default-run = "metatopia"
 [[bin]]
 name = "metatopia"
 path = "src/main.rs"
+required-features = ["native"]
+
+[workspace]
+members = ["web/portal"]
+default-members = ["."]
+
+[features]
+default = ["native"]
+# Desktop runtime: windowing, egui studio, audio, gamepad, Rhai scripting, logging.
+# Disable (`default-features = false`) for the portable core used by the wasm32 build.
+native = [
+    "dep:winit",
+    "dep:egui",
+    "dep:egui-wgpu",
+    "dep:egui-winit",
+    "dep:pollster",
+    "dep:gilrs",
+    "dep:rhai",
+    "dep:env_logger",
+    "dep:rand",
+    "dep:rodio",
+]
 
 [dependencies]
 # Window, Graphics & Modern Vector Studio GUI (egui)
-winit = "0.29"
+winit = { version = "0.29", optional = true }
 wgpu = "0.19"
-egui = "0.27"
-egui-wgpu = "0.27"
-egui-winit = { version = "0.27", default-features = false, features = ["links"] }
-pollster = "0.3"
+egui = { version = "0.27", optional = true }
+egui-wgpu = { version = "0.27", optional = true }
+egui-winit = { version = "0.27", default-features = false, features = ["links"], optional = true }
+pollster = { version = "0.3", optional = true }
 bytemuck = { version = "1.14", features = ["derive"] }
 
 # Math
@@ -26,7 +48,7 @@ cgmath = "0.18"
 hecs = "0.10"
 
 # Input handling
-gilrs = "0.10"  # Gamepad support
+gilrs = { version = "0.10", optional = true }  # Gamepad support
 
 # Asset loading
 image = "0.24"
@@ -35,20 +57,24 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
 # Scripting
-rhai = "1.19"
+rhai = { version = "1.19", optional = true }
 
 # Logging
 log = "0.4"
-env_logger = "0.11"
+env_logger = { version = "0.11", optional = true }
 
 # Time management
 instant = "0.1"
 
 # Random number generation (for examples)
-rand = "0.8"
+rand = { version = "0.8", optional = true }
 
 # Audio
-rodio = "0.17"
+rodio = { version = "0.17", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# std::time::Instant panics on wasm32-unknown-unknown; route `instant` through performance.now()
+instant = { version = "0.1", features = ["wasm-bindgen"] }
 
 [dev-dependencies]
 # WGSL front-end + validator (same version wgpu 0.19 uses) for shader validation tests

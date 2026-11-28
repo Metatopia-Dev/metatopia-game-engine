@@ -3,7 +3,7 @@
 //! Projects surface marks (bullet holes, blast scorches, blood splatters, glowing neon glyphs)
 //! oriented along collision surface normals with z-fighting offset and lifetime fading.
 
-use crate::quickstart::GameVertex;
+use crate::vertex::GameVertex;
 
 /// Visual type of decal
 #[derive(Debug, Clone, Copy, PartialEq)]

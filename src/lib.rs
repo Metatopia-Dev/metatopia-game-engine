@@ -7,6 +7,7 @@ pub mod ai;
 pub mod animation;
 pub mod assets;
 pub mod atmosphere;
+#[cfg(feature = "native")]
 pub mod audio;
 pub mod collision;
 pub mod core;
@@ -22,17 +23,22 @@ pub mod net;
 pub mod particles;
 pub mod photonics;
 pub mod physics;
+pub mod portal_explorer;
+#[cfg(feature = "native")]
 pub mod quickstart;
 pub mod relativity;
 pub mod resources;
 pub mod scene;
 pub mod scoring;
+#[cfg(feature = "native")]
 pub mod scripting;
 pub mod terrain;
 pub mod time;
 pub mod ui;
+pub mod vertex;
 pub mod vr;
 pub mod wasm;
+#[cfg(feature = "native")]
 pub mod window;
 
 // Re-export commonly used types
@@ -45,6 +51,7 @@ pub use animation::{
 };
 pub use assets::{LoadedMesh, ModelLoader, SceneDocument, SceneEntityData, SceneEnvironmentData};
 pub use atmosphere::{AtmosphereController, TimeOfDay, VolumetricFog};
+#[cfg(feature = "native")]
 pub use audio::{AttenuationModel, AudioEngine, AudioListener, SpatialAudioEngine, SpatialSoundSource};
 pub use collision::{AABB, Collider, CollisionWorld, Ray, RayHit, SphereCollider};
 pub use core::{Engine, EngineConfig, GameState};
@@ -76,12 +83,14 @@ pub use relativity::{
 pub use resources::{AssetLoader, ResourceManager};
 pub use scene::{NodeId, SceneGraph, SceneNode};
 pub use scoring::{HudData, ScoreEvent, ScoreTracker};
+#[cfg(feature = "native")]
 pub use scripting::{ScriptEngine, ScriptEntityState};
 pub use terrain::{VoxelChunk, VoxelType};
 pub use time::{Time, Timer};
 pub use ui::{Anchor, DamagePopup, Rect, UiCanvas, UiQuad};
 pub use vr::{Eye, StereoCameraRig, StereoMode, VrController, VrHand, VrHeadPose, VrTrackingContext};
 pub use wasm::{WasmConfig, WasmExportRunner, WebXrSession};
+#[cfg(feature = "native")]
 pub use window::{Window, WindowBuilder, WindowEvent};
 
 // Prelude module for easy imports
@@ -95,6 +104,7 @@ pub mod prelude {
     };
     pub use crate::assets::{LoadedMesh, ModelLoader, SceneDocument, SceneEntityData, SceneEnvironmentData};
     pub use crate::atmosphere::{AtmosphereController, TimeOfDay, VolumetricFog};
+    #[cfg(feature = "native")]
     pub use crate::audio::{
         AttenuationModel, AudioEngine, AudioListener, SpatialAudioEngine, SpatialSoundSource,
     };
@@ -133,6 +143,7 @@ pub mod prelude {
     pub use crate::resources::{AssetLoader, ResourceManager};
     pub use crate::scene::{NodeId, SceneGraph, SceneNode};
     pub use crate::scoring::{HudData, ScoreEvent, ScoreTracker};
+    #[cfg(feature = "native")]
     pub use crate::scripting::{ScriptEngine, ScriptEntityState};
     pub use crate::terrain::{VoxelChunk, VoxelType};
     pub use crate::time::{Time, Timer};
@@ -141,6 +152,7 @@ pub mod prelude {
         Eye, StereoCameraRig, StereoMode, VrController, VrHand, VrHeadPose, VrTrackingContext,
     };
     pub use crate::wasm::{WasmConfig, WasmExportRunner, WebXrSession};
+    #[cfg(feature = "native")]
     pub use crate::window::{Window, WindowBuilder, WindowEvent};
     pub use cgmath::{Point3, Quaternion, Vector3};
 }

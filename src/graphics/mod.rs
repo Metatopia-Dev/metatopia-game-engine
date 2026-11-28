@@ -1,10 +1,9 @@
 //! Graphics rendering module using wgpu
 
 use std::sync::Arc;
-use wgpu::{
-    CommandEncoder, CompositeAlphaMode, Device, PresentMode, Queue, RenderPass, Surface,
-    SurfaceConfiguration, TextureUsages, TextureView,
-};
+use wgpu::{CommandEncoder, Device, Queue, RenderPass, Surface, SurfaceConfiguration, TextureView};
+#[cfg(feature = "native")]
+use wgpu::{CompositeAlphaMode, PresentMode, TextureUsages};
 
 pub mod camera;
 pub mod mesh;
@@ -44,7 +43,8 @@ struct CurrentFrame {
 }
 
 impl Renderer {
-    /// Create a new renderer for the given window
+    /// Create a new renderer for the given window (desktop runtime only)
+    #[cfg(feature = "native")]
     pub async fn new(window: &crate::window::Window) -> Result<Self, Box<dyn std::error::Error>> {
         let size = window.dimensions();
 
