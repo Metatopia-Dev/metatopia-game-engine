@@ -110,13 +110,15 @@ let currentMode = 0;
 let startTime = performance.now();
 let yaw = 0.0, pitch = 0.18, dragging = false, lastX = 0, lastY = 0;
 
-window.addEventListener('resize', () => {
+// The context was created at the default 300x150 canvas size, so the viewport must be set
+// after the first resize too (otherwise only a 300x150 corner is drawn until the window resizes).
+function resizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
   gl.viewport(0, 0, canvas.width, canvas.height);
-});
-canvas.width = window.innerWidth;
-canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
 
 canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
 window.addEventListener('mouseup', () => dragging = false);
