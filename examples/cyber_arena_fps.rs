@@ -547,7 +547,7 @@ impl Player {
         Self {
             pos: Vector3::new(0.0, 1.7, 16.0),
             vel: Vector3::new(0.0, 0.0, 0.0),
-            yaw: 3.14159,
+            yaw: std::f32::consts::PI,
             pitch: 0.0,
             hp: 100.0,
             max_hp: 100.0,

@@ -348,4 +348,30 @@ mod tests {
         assert!((wrapped.0.z - (-8.0)).abs() < 1e-4);
         assert!((wrapped_vel.x - (-1.0)).abs() < 1e-4);
     }
+
+    #[test]
+    fn test_torus_periodic_wrap_preserves_parity() {
+        let chart = Chart::new(ChartId(11), GeometryType::Torus);
+        let pos = LocalCoordinate::new(15.0, -13.0, 22.0);
+        let vel = Vector3::new(1.0, -2.0, 3.0);
+        let (wrapped, wrapped_vel, parity) = chart.wrap_coordinates_with_parity(pos, vel);
+        assert_eq!(parity, 1);
+        assert!((wrapped.0.x - (-5.0)).abs() < 1e-4);
+        assert!((wrapped.0.y - 7.0).abs() < 1e-4);
+        assert!((wrapped.0.z - 2.0).abs() < 1e-4);
+        assert!((wrapped_vel - vel).magnitude() < 1e-5);
+    }
+
+    #[test]
+    fn test_hyperbolic_poincare_ball_clamp_invariant() {
+        let chart = Chart::new(ChartId(12), GeometryType::Hyperbolic);
+        let outside = LocalCoordinate::new(2.0, 0.0, 0.0);
+        let world = chart.to_world(outside);
+        let r = (world.x * world.x + world.y * world.y + world.z * world.z).sqrt();
+        assert!(
+            r < 1.0,
+            "Poincare ball point must remain inside unit ball, got r={r}"
+        );
+        assert!(chart.contains(LocalCoordinate::from_point(world)));
+    }
 }

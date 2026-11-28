@@ -202,6 +202,48 @@ pub struct SchwarzschildRayResult {
     pub closest_approach: f32,
 }
 
+/// Kerr outer event horizon radius $r_+ = M \left(1 + \sqrt{1 - a_*^2}\right)$
+/// for mass parameter $M$ and dimensionless spin $a_* = a/M$ clamped to $[0.0, 0.998]$ (Thorne limit).
+#[inline]
+pub fn kerr_outer_horizon(m: f32, a_star: f32) -> f32 {
+    let m = m.max(0.0);
+    let a = a_star.clamp(0.0, 0.998);
+    m * (1.0 + (1.0 - a * a).sqrt())
+}
+
+/// Kerr outer ergosphere (static limit) radius
+/// $r_{\text{ergo}}(\theta) = M \left(1 + \sqrt{1 - a_*^2 \cos^2\theta}\right)$
+/// where $\cos^2\theta = 1 - \sin^2\theta$ and $a_*$ is clamped to $[0.0, 0.998]$.
+#[inline]
+pub fn kerr_ergosphere_radius(m: f32, a_star: f32, sin_theta: f32) -> f32 {
+    let m = m.max(0.0);
+    let a = a_star.clamp(0.0, 0.998);
+    let sin2 = (sin_theta * sin_theta).clamp(0.0, 1.0);
+    let cos2 = 1.0 - sin2;
+    m * (1.0 + (1.0 - a * a * cos2).sqrt())
+}
+
+/// Kerr equatorial frame-dragging angular velocity
+/// $\omega(r) = \frac{2 M a}{r^3 + a^2 r + 2 M a^2}$ where $a = a_* M$ and $a_* \in [0.0, 0.998]$.
+#[inline]
+pub fn kerr_frame_dragging_omega(m: f32, a_star: f32, r: f32) -> f32 {
+    let m = m.max(0.0);
+    let a_clamped = a_star.clamp(0.0, 0.998);
+    let a = a_clamped * m;
+    let r_pos = r.max(1e-4);
+    let denom = (r_pos * r_pos * r_pos + a * a * r_pos + 2.0 * m * a * a).max(1e-9);
+    (2.0 * m * a) / denom
+}
+
+/// Maximum Penrose process energy extraction efficiency
+/// $\eta_{\text{max}}(a_*) = 1 - \sqrt{\frac{1 + \sqrt{1 - a_*^2}}{2}}$
+/// for dimensionless spin $a_*$ clamped to $[0.0, 0.998]$.
+#[inline]
+pub fn penrose_max_efficiency(a_star: f32) -> f32 {
+    let a = a_star.clamp(0.0, 0.998);
+    1.0 - (0.5 * (1.0 + (1.0 - a * a).sqrt())).sqrt()
+}
+
 /// Ellis / Morris-Thorne Traversable Wormhole connecting two manifold charts (`chart_a` at $l > 0$
 /// and `chart_b` at $l < 0$) through a smooth zero-tidal-force spherical throat of radius $b_0$.
 ///
@@ -426,5 +468,102 @@ mod tests {
             j_initial,
             j_final
         );
+    }
+
+    #[test]
+    fn test_schwarzschild_lorentz_factor_and_spacetime_invariants() {
+        let bh = SchwarzschildBlackHole::new(Point3::new(0.0, 0.0, 0.0), 2.0);
+        assert_eq!(bh.lapse_function(2.0), 0.0);
+        assert_eq!(bh.lapse_function(1.0), 0.0);
+
+        // Metric determinant invariant: g_tt * g_rr = -1 for r > r_s
+        let r = 8.0;
+        let alpha = bh.lapse_function(r);
+        let g_tt = -(alpha * alpha);
+        let g_rr = 1.0 / (1.0 - bh.schwarzschild_radius / r);
+        assert!((g_tt * g_rr + 1.0).abs() < 1e-6);
+
+        // Critical impact parameter b_crit = 3*sqrt(3)/2 * r_s and ISCO = 3 * r_s
+        let expected_b_crit = 1.5 * 3.0_f32.sqrt() * bh.schwarzschild_radius;
+        assert!((bh.critical_impact_parameter() - expected_b_crit).abs() < 1e-5);
+        assert!((bh.isco_radius() - 3.0 * bh.schwarzschild_radius).abs() < 1e-6);
+
+        // Weak-field deflection scales as 1 / b
+        let d1 = bh.weak_field_deflection_angle(40.0);
+        let d2 = bh.weak_field_deflection_angle(80.0);
+        assert!((d1 - 2.0 * d2).abs() < 1e-6);
+
+        // Transverse Doppler + gravitational redshift along disk spin axis (cos_theta = 0):
+        // delta = sqrt(1 - r_s/r) / gamma < 1, and intensity_boost = delta^4
+        let pos = Point3::new(6.0, 0.0, 0.0);
+        let (delta, boost) = bh.accretion_disk_doppler(pos, Vector3::new(0.0, -1.0, 0.0));
+        let r_pos = 6.0_f32;
+        let beta = (bh.schwarzschild_radius / (2.0 * (r_pos - bh.schwarzschild_radius))).sqrt();
+        let gamma = 1.0 / (1.0 - beta * beta).sqrt();
+        let expected_delta = bh.lapse_function(r_pos) / gamma;
+        assert!((delta - expected_delta).abs() < 1e-5);
+        assert!((boost - delta.powi(4)).abs() < 1e-5);
+        assert!(delta < 1.0);
+    }
+
+    #[test]
+    fn test_morris_thorne_embedding_and_chart_invariance() {
+        let wh = MorrisThorneWormhole::new(
+            ChartId(0),
+            ChartId(1),
+            Point3::new(0.0, 0.0, -10.0),
+            Point3::new(0.0, 0.0, 10.0),
+            1.5,
+        );
+        // Circumferential radius is symmetric and >= b_0
+        assert!((wh.circumferential_radius(0.0) - 1.5).abs() < 1e-6);
+        assert!((wh.circumferential_radius(3.0) - wh.circumferential_radius(-3.0)).abs() < 1e-6);
+        assert!((wh.embedding_z(1.5)).abs() < 1e-6);
+
+        let s_a = WormholeState {
+            l: 2.0,
+            theta: std::f32::consts::FRAC_PI_2,
+            phi: 0.0,
+            dl: 0.0,
+            dtheta: 0.0,
+            dphi: 0.0,
+        };
+        let (chart_a, pos_a) = wh.to_world_position(&s_a);
+        assert_eq!(chart_a, ChartId(0));
+        assert!(((pos_a - wh.throat_center_a).magnitude() - wh.circumferential_radius(2.0)).abs() < 1e-5);
+
+        let s_b = WormholeState { l: -2.0, ..s_a };
+        let (chart_b, pos_b) = wh.to_world_position(&s_b);
+        assert_eq!(chart_b, ChartId(1));
+        assert!(((pos_b - wh.throat_center_b).magnitude() - wh.circumferential_radius(-2.0)).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_kerr_metric_limits_and_identities() {
+        let m = 1.5_f32;
+
+        // 1. Schwarzschild limit (a_star = 0): r_+ = r_ergo = 2M, omega = 0, eta = 0
+        assert!((kerr_outer_horizon(m, 0.0) - 2.0 * m).abs() < 1e-6);
+        assert!((kerr_ergosphere_radius(m, 0.0, 0.0) - 2.0 * m).abs() < 1e-6);
+        assert!((kerr_ergosphere_radius(m, 0.0, 1.0) - 2.0 * m).abs() < 1e-6);
+        assert!((kerr_frame_dragging_omega(m, 0.0, 4.0)).abs() < 1e-7);
+        assert!((penrose_max_efficiency(0.0)).abs() < 1e-7);
+
+        // 2. Equatorial and polar ergosphere identities for spinning Kerr BH
+        let a_star = 0.85_f32;
+        let r_plus = kerr_outer_horizon(m, a_star);
+        let r_ergo_pole = kerr_ergosphere_radius(m, a_star, 0.0); // theta = 0
+        let r_ergo_eq = kerr_ergosphere_radius(m, a_star, 1.0); // theta = pi/2
+        assert!((r_ergo_pole - r_plus).abs() < 1e-6);
+        assert!((r_ergo_eq - 2.0 * m).abs() < 1e-6);
+        assert!(r_ergo_eq > r_plus);
+        assert!(kerr_frame_dragging_omega(m, a_star, r_plus) > 0.0);
+
+        // 3. Near-extremal Thorne limit (a_star clamped to 0.998): eta -> 1 - 1/sqrt(2) ~= 0.2929
+        let eta_thorne = penrose_max_efficiency(0.998);
+        let eta_clamped = penrose_max_efficiency(1.5);
+        assert!((eta_thorne - eta_clamped).abs() < 1e-6);
+        let extremal_bound = 1.0 - std::f32::consts::FRAC_1_SQRT_2; // ~0.29289322
+        assert!(eta_thorne > 0.27 && eta_thorne < extremal_bound);
     }
 }

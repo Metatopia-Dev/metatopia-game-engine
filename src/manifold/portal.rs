@@ -348,3 +348,120 @@ impl Default for PortalRenderer {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cgmath::{Deg, Matrix4};
+
+    #[test]
+    fn test_portal_and_reverse_roundtrip_invariant() {
+        let rot = Matrix4::from_angle_y(Deg(90.0));
+        let portal = Portal::new(
+            PortalId(0),
+            ChartId(0),
+            ChartId(1),
+            Point3::new(2.0, 1.0, -3.0),
+            Point3::new(-5.0, 4.0, 7.0),
+            rot,
+        );
+        let reverse = portal.create_reverse(PortalId(1));
+
+        let p = Point3::new(2.5, 1.8, -2.2);
+        let mapped = portal.transform_point(p);
+        let roundtrip = reverse.transform_point(mapped);
+        assert!(
+            (roundtrip - p).magnitude() < 1e-5,
+            "point roundtrip failed: {:?}",
+            roundtrip
+        );
+
+        let v = Vector3::new(0.3, -0.7, 0.9);
+        let mapped_v = portal.transform_vector(v);
+        let roundtrip_v = reverse.transform_vector(mapped_v);
+        assert!(
+            (roundtrip_v - v).magnitude() < 1e-5,
+            "vector roundtrip failed: {:?}",
+            roundtrip_v
+        );
+    }
+
+    #[test]
+    fn test_portal_check_crossing_and_inactive_guard() {
+        let rot = Matrix4::from_angle_y(Deg(180.0));
+        let mut portal = Portal::new(
+            PortalId(0),
+            ChartId(0),
+            ChartId(2),
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(10.0, 0.0, 0.0),
+            rot,
+        )
+        .with_bounds(Vector3::new(0.0, 0.0, 1.0), 2.0, 2.0, PortalShape::Circular);
+
+        // Segment crossing z=0 inside circular aperture (radius 1.0)
+        let hit = portal.check_crossing(
+            Point3::new(0.2, 0.2, 0.5),
+            Point3::new(0.2, 0.2, -0.5),
+            Vector3::new(0.0, 0.0, -1.0),
+        );
+        let (new_pos, new_dir, target) = hit.expect("expected portal crossing");
+        assert_eq!(target, ChartId(2));
+        // 180 deg Y rotation maps (0.2, 0.2, -0.5) -> (-0.2, 0.2, 0.5) around to_position (10, 0, 0)
+        assert!((new_pos - Point3::new(9.8, 0.2, 0.5)).magnitude() < 1e-5);
+        assert!((new_dir - Vector3::new(0.0, 0.0, 1.0)).magnitude() < 1e-5);
+
+        // Outside aperture radius should not cross
+        assert!(
+            portal
+                .check_crossing(
+                    Point3::new(1.5, 0.0, 0.5),
+                    Point3::new(1.5, 0.0, -0.5),
+                    Vector3::new(0.0, 0.0, -1.0),
+                )
+                .is_none()
+        );
+
+        // Inactive portal should not cross
+        portal.set_active(false);
+        assert!(
+            portal
+                .check_crossing(
+                    Point3::new(0.0, 0.0, 0.5),
+                    Point3::new(0.0, 0.0, -0.5),
+                    Vector3::new(0.0, 0.0, -1.0),
+                )
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn test_portal_ray_intersection_bounds_and_parallel_guard() {
+        let portal = Portal::new(
+            PortalId(0),
+            ChartId(0),
+            ChartId(1),
+            Point3::new(0.0, 0.0, 0.0),
+            Point3::new(0.0, 0.0, 5.0),
+            Matrix4::from_scale(1.0),
+        );
+
+        let hit = portal.ray_intersection(Point3::new(0.5, 0.5, 3.0), Vector3::new(0.0, 0.0, -1.0));
+        let pt = hit.expect("expected ray hit");
+        assert!((pt - Point3::new(0.5, 0.5, 0.0)).magnitude() < 1e-5);
+
+        // Parallel ray returns None
+        assert!(
+            portal
+                .ray_intersection(Point3::new(0.0, 0.0, 3.0), Vector3::new(1.0, 0.0, 0.0))
+                .is_none()
+        );
+
+        // Ray pointing away returns None
+        assert!(
+            portal
+                .ray_intersection(Point3::new(0.0, 0.0, 3.0), Vector3::new(0.0, 0.0, 1.0))
+                .is_none()
+        );
+    }
+}

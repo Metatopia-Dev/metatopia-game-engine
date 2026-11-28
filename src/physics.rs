@@ -468,4 +468,74 @@ mod tests {
         let body = &world.bodies[body_id];
         assert!(body.vel.y < 0.0); // Pulled down toward center
     }
+
+    #[test]
+    fn test_elastic_sphere_collision_momentum_and_energy_conservation() {
+        let mut world = PhysicsWorld::new();
+        world.floor_y = None;
+        world.gravity = GravityField::Constant(Vector3::new(0.0, 0.0, 0.0));
+
+        let mut b1 = RigidBody::new_sphere(0, Vector3::new(-0.9, 0.0, 0.0), 0.5, 2.0);
+        b1.vel = Vector3::new(3.0, 0.0, 0.0);
+        b1.restitution = 1.0;
+        b1.linear_damping = 0.0;
+
+        let mut b2 = RigidBody::new_sphere(1, Vector3::new(0.0, 0.0, 0.0), 0.5, 2.0);
+        b2.vel = Vector3::new(-1.0, 0.0, 0.0);
+        b2.restitution = 1.0;
+        b2.linear_damping = 0.0;
+
+        let id1 = world.add_body(b1);
+        let id2 = world.add_body(b2);
+
+        let p_before =
+            world.bodies[id1].mass * world.bodies[id1].vel + world.bodies[id2].mass * world.bodies[id2].vel;
+        let ke_before = 0.5 * world.bodies[id1].mass * world.bodies[id1].vel.magnitude2()
+            + 0.5 * world.bodies[id2].mass * world.bodies[id2].vel.magnitude2();
+
+        world.step(0.01);
+
+        let p_after =
+            world.bodies[id1].mass * world.bodies[id1].vel + world.bodies[id2].mass * world.bodies[id2].vel;
+        let ke_after = 0.5 * world.bodies[id1].mass * world.bodies[id1].vel.magnitude2()
+            + 0.5 * world.bodies[id2].mass * world.bodies[id2].vel.magnitude2();
+
+        assert!((p_before - p_after).magnitude() < 1e-4);
+        assert!((ke_before - ke_after).abs() < 1e-3);
+        // Equal-mass elastic collision swaps velocities
+        assert!((world.bodies[id1].vel.x - (-1.0)).abs() < 1e-4);
+        assert!((world.bodies[id2].vel.x - 3.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn test_static_body_immutability_and_collider_sync_raycast() {
+        let mut world = PhysicsWorld::new();
+        world.floor_y = None;
+        world.gravity = GravityField::Constant(Vector3::new(0.0, 0.0, 0.0));
+
+        let mut static_box = RigidBody::new_box(
+            0,
+            Vector3::new(0.0, 0.0, 0.0),
+            [1.0, 1.0, 1.0],
+            BodyType::Static,
+            0.0,
+        );
+        static_box.apply_impulse(Vector3::new(100.0, 0.0, 0.0));
+        static_box.apply_force(Vector3::new(0.0, 50.0, 0.0));
+        assert_eq!(static_box.vel, Vector3::new(0.0, 0.0, 0.0));
+        assert_eq!(static_box.force, Vector3::new(0.0, 0.0, 0.0));
+        world.add_body(static_box);
+
+        let mut mover = RigidBody::new_sphere(1, Vector3::new(0.0, 5.0, 0.0), 0.5, 1.0);
+        mover.vel = Vector3::new(10.0, 0.0, 0.0);
+        mover.linear_damping = 0.0;
+        let mover_id = world.add_body(mover);
+
+        world.step(0.05);
+        // Sphere moved to x = 0.5 and synced its collider for raycasting
+        let ray = Ray::new([0.5, 5.0, -5.0], [0.0, 0.0, 1.0]);
+        let hit = world.raycast(&ray, 20.0);
+        assert!(hit.is_some());
+        assert_eq!(hit.unwrap().0, mover_id);
+    }
 }
