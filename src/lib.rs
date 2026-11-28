@@ -70,7 +70,9 @@ pub use photonics::{ArchitectureMode, PhotonicsConfig, PhotonicsSimulator, SimMe
 pub use physics::{
     BodyType, GravityField, PhysicsCollider, PhysicsWorld, RaycastVehicle, RigidBody, WheelSuspension,
 };
-pub use relativity::{MorrisThorneWormhole, SchwarzschildBlackHole, SchwarzschildRayResult, WormholeState};
+pub use relativity::{
+    KerrBlackHole, MorrisThorneWormhole, SchwarzschildBlackHole, SchwarzschildRayResult, WormholeState,
+};
 pub use resources::{AssetLoader, ResourceManager};
 pub use scene::{NodeId, SceneGraph, SceneNode};
 pub use scoring::{HudData, ScoreEvent, ScoreTracker};
@@ -126,7 +128,7 @@ pub mod prelude {
         BodyType, GravityField, PhysicsCollider, PhysicsWorld, RaycastVehicle, RigidBody, WheelSuspension,
     };
     pub use crate::relativity::{
-        MorrisThorneWormhole, SchwarzschildBlackHole, SchwarzschildRayResult, WormholeState,
+        KerrBlackHole, MorrisThorneWormhole, SchwarzschildBlackHole, SchwarzschildRayResult, WormholeState,
     };
     pub use crate::resources::{AssetLoader, ResourceManager};
     pub use crate::scene::{NodeId, SceneGraph, SceneNode};

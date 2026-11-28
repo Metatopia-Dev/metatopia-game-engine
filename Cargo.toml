@@ -51,7 +51,8 @@ rand = "0.8"
 rodio = "0.17"
 
 [dev-dependencies]
-# For tests
+# WGSL front-end + validator (same version wgpu 0.19 uses) for shader validation tests
+naga = { version = "0.19", features = ["wgsl-in"] }
 
 [[example]]
 name = "basic_game"

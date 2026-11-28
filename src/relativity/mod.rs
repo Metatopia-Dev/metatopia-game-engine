@@ -244,6 +244,106 @@ pub fn penrose_max_efficiency(a_star: f32) -> f32 {
     1.0 - (0.5 * (1.0 + (1.0 - a * a).sqrt())).sqrt()
 }
 
+/// Rotating Kerr black hole (geometric units $G = c = 1$, mass parameter $M$, spin axis $+\hat{y}$).
+///
+/// Wraps the Boyer-Lindquist closed forms above in a scene-placeable type. Note the mass
+/// convention: `SchwarzschildBlackHole` takes $r_s = 2M$, `KerrBlackHole` takes $M$.
+#[derive(Debug, Clone, Copy)]
+pub struct KerrBlackHole {
+    /// Center position in local chart coordinates
+    pub center: Point3<f32>,
+    /// Mass parameter $M$ ($r_+ = 2M$ when $a_* = 0$)
+    pub mass: f32,
+    /// Dimensionless spin $a_* = a/M$, clamped to the Thorne limit $[0, 0.998]$
+    pub spin: f32,
+}
+
+impl KerrBlackHole {
+    pub fn new(center: Point3<f32>, mass: f32, spin: f32) -> Self {
+        Self {
+            center,
+            mass: mass.max(1e-4),
+            spin: spin.clamp(0.0, 0.998),
+        }
+    }
+
+    /// Set spin, re-applying the Thorne-limit clamp.
+    pub fn set_spin(&mut self, spin: f32) {
+        self.spin = spin.clamp(0.0, 0.998);
+    }
+
+    /// Outer event horizon $r_+ = M(1 + \sqrt{1 - a_*^2})$
+    pub fn outer_horizon(&self) -> f32 {
+        kerr_outer_horizon(self.mass, self.spin)
+    }
+
+    /// Inner (Cauchy) horizon $r_- = M(1 - \sqrt{1 - a_*^2})$
+    pub fn inner_horizon(&self) -> f32 {
+        self.mass * (1.0 - (1.0 - self.spin * self.spin).sqrt())
+    }
+
+    /// Static limit radius at polar angle $\theta$ from the spin axis
+    pub fn ergosphere_radius(&self, sin_theta: f32) -> f32 {
+        kerr_ergosphere_radius(self.mass, self.spin, sin_theta)
+    }
+
+    /// Equatorial ergoregion thickness $r_{\text{ergo}}(\pi/2) - r_+ = 2M - r_+$ (zero for $a_* = 0$)
+    pub fn equatorial_ergoregion_thickness(&self) -> f32 {
+        self.ergosphere_radius(1.0) - self.outer_horizon()
+    }
+
+    /// Innermost stable circular orbit (Bardeen-Press-Teukolsky 1972):
+    /// $r_{\text{ISCO}} = M\left(3 + Z_2 \mp \sqrt{(3 - Z_1)(3 + Z_1 + 2 Z_2)}\right)$,
+    /// upper sign prograde. Limits: $6M$ at $a_* = 0$; $\to M$ (prograde) and $9M$ (retrograde) as $a_* \to 1$.
+    pub fn isco_radius(&self, prograde: bool) -> f32 {
+        let a = self.spin;
+        let z1 = 1.0 + (1.0 - a * a).cbrt() * ((1.0 + a).cbrt() + (1.0 - a).cbrt());
+        let z2 = (3.0 * a * a + z1 * z1).sqrt();
+        let root = ((3.0 - z1) * (3.0 + z1 + 2.0 * z2)).max(0.0).sqrt();
+        let sign = if prograde { -1.0 } else { 1.0 };
+        self.mass * (3.0 + z2 + sign * root)
+    }
+
+    /// Equatorial frame-dragging angular velocity $\omega(r)$
+    pub fn frame_dragging_omega(&self, r: f32) -> f32 {
+        kerr_frame_dragging_omega(self.mass, self.spin, r)
+    }
+
+    /// Maximum Penrose-process extraction efficiency for this spin
+    pub fn penrose_max_efficiency(&self) -> f32 {
+        penrose_max_efficiency(self.spin)
+    }
+
+    /// Returns `(r, sin_theta)` of `pos` relative to the hole, with $\theta$ measured from $+\hat{y}$.
+    pub fn spherical(&self, pos: Point3<f32>) -> (f32, f32) {
+        let d = pos - self.center;
+        let r = d.magnitude();
+        let rho = (d.x * d.x + d.z * d.z).sqrt();
+        let sin_theta = if r > 1e-6 { (rho / r).clamp(0.0, 1.0) } else { 0.0 };
+        (r, sin_theta)
+    }
+
+    /// True when `pos` lies between the outer horizon and the static limit (no static observers there).
+    pub fn in_ergoregion(&self, pos: Point3<f32>) -> bool {
+        let (r, sin_theta) = self.spherical(pos);
+        r > self.outer_horizon() && r < self.ergosphere_radius(sin_theta)
+    }
+
+    /// Advance a zero-angular-momentum observer by `dt`: rotate `pos` about the spin axis by
+    /// $\omega\,dt$. Uses the equatorial $\omega(r)$ evaluated at the radial distance, which is
+    /// exact on the equator and a visual approximation off it. Preserves $r$ and height.
+    pub fn zamo_drift(&self, pos: Point3<f32>, dt: f32) -> Point3<f32> {
+        let d = pos - self.center;
+        let (r, _) = self.spherical(pos);
+        let dphi = self.frame_dragging_omega(r) * dt;
+        let (s, c) = dphi.sin_cos();
+        // Right-handed rotation about +y (spin angular momentum along +y)
+        let x = d.x * c + d.z * s;
+        let z = -d.x * s + d.z * c;
+        Point3::new(self.center.x + x, pos.y, self.center.z + z)
+    }
+}
+
 /// Ellis / Morris-Thorne Traversable Wormhole connecting two manifold charts (`chart_a` at $l > 0$
 /// and `chart_b` at $l < 0$) through a smooth zero-tidal-force spherical throat of radius $b_0$.
 ///
@@ -565,5 +665,72 @@ mod tests {
         assert!((eta_thorne - eta_clamped).abs() < 1e-6);
         let extremal_bound = 1.0 - std::f32::consts::FRAC_1_SQRT_2; // ~0.29289322
         assert!(eta_thorne > 0.27 && eta_thorne < extremal_bound);
+    }
+
+    #[test]
+    fn test_kerr_black_hole_horizon_vieta_identities() {
+        let m = 1.3_f32;
+        for &a in &[0.0_f32, 0.3, 0.7, 0.95, 0.998] {
+            let bh = KerrBlackHole::new(Point3::new(0.0, 0.0, 0.0), m, a);
+            let (rp, rm) = (bh.outer_horizon(), bh.inner_horizon());
+            // r_+ and r_- are the roots of r^2 - 2Mr + a^2 = 0
+            assert!((rp + rm - 2.0 * m).abs() < 1e-5);
+            assert!((rp * rm - a * a * m * m).abs() < 1e-4);
+            assert!(rp >= rm);
+        }
+        // Spin clamp to Thorne limit
+        assert_eq!(
+            KerrBlackHole::new(Point3::new(0.0, 0.0, 0.0), 1.0, 3.0).spin,
+            0.998
+        );
+    }
+
+    #[test]
+    fn test_kerr_isco_bardeen_press_teukolsky_limits() {
+        let o = Point3::new(0.0, 0.0, 0.0);
+        let schw = KerrBlackHole::new(o, 1.0, 0.0);
+        assert!((schw.isco_radius(true) - 6.0).abs() < 1e-4);
+        assert!((schw.isco_radius(false) - 6.0).abs() < 1e-4);
+
+        let fast = KerrBlackHole::new(o, 1.0, 0.998);
+        // Thorne-limit prograde ISCO ~= 1.237 M; retrograde -> ~9 M
+        assert!((fast.isco_radius(true) - 1.237).abs() < 0.01);
+        assert!((fast.isco_radius(false) - 8.99).abs() < 0.02);
+
+        // Prograde ISCO shrinks monotonically with spin and stays outside the horizon
+        let mut prev = f32::MAX;
+        for i in 0..=10 {
+            let bh = KerrBlackHole::new(o, 1.0, i as f32 * 0.0998);
+            let r = bh.isco_radius(true);
+            assert!(r < prev + 1e-5);
+            assert!(r > bh.outer_horizon());
+            prev = r;
+        }
+    }
+
+    #[test]
+    fn test_kerr_ergoregion_opens_with_spin_and_zamo_drift_is_prograde() {
+        let c = Point3::new(1.0, 2.0, -3.0);
+        let mut bh = KerrBlackHole::new(c, 1.0, 0.0);
+        assert!(bh.equatorial_ergoregion_thickness().abs() < 1e-6);
+        let probe = Point3::new(c.x + 1.8, c.y, c.z);
+        assert!(!bh.in_ergoregion(probe));
+
+        bh.set_spin(0.95);
+        assert!(bh.equatorial_ergoregion_thickness() > 0.6);
+        assert!(bh.in_ergoregion(probe));
+        // On the spin axis the static limit coincides with r_+, so there is no ergoregion
+        assert!(!bh.in_ergoregion(Point3::new(c.x, c.y + 1.8, c.z)));
+
+        // ZAMO drift: preserves radius and height, advances azimuth phi = atan2(-z, x) by omega*dt
+        let dt = 0.1;
+        let moved = bh.zamo_drift(probe, dt);
+        let (r0, _) = bh.spherical(probe);
+        let (r1, _) = bh.spherical(moved);
+        assert!((r0 - r1).abs() < 1e-5);
+        assert!((moved.y - probe.y).abs() < 1e-6);
+        let phi = (-(moved.z - c.z)).atan2(moved.x - c.x);
+        assert!((phi - bh.frame_dragging_omega(r0) * dt).abs() < 1e-5);
+        assert!(phi > 0.0);
     }
 }

@@ -445,6 +445,376 @@ fn create_depth_texture(device: &wgpu::Device, w: u32, h: u32) -> wgpu::TextureV
         .create_view(&wgpu::TextureViewDescriptor::default())
 }
 
+/// Create the shared uniform bind group and the game render pipeline for `format`.
+fn create_game_pipeline(
+    device: &wgpu::Device,
+    camera_buffer: &wgpu::Buffer,
+    scene_buffer: &wgpu::Buffer,
+    shader_src: &str,
+    format: wgpu::TextureFormat,
+) -> (wgpu::BindGroup, wgpu::RenderPipeline) {
+    let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    };
+    let bind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Uniforms"),
+        entries: &[uniform_entry(0), uniform_entry(1)],
+    });
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("Uniforms"),
+        layout: &bind_layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: camera_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: scene_buffer.as_entire_binding(),
+            },
+        ],
+    });
+
+    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Game Shader"),
+        source: wgpu::ShaderSource::Wgsl(shader_src.into()),
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: None,
+        bind_group_layouts: &[&bind_layout],
+        push_constant_ranges: &[],
+    });
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Game Pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &shader_module,
+            entry_point: "vs_main",
+            buffers: &[GameVertex::LAYOUT],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader_module,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: true,
+            depth_compare: wgpu::CompareFunction::LessEqual,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+    (bind_group, pipeline)
+}
+
+/// Record the single game render pass (clear + indexed draw) into `encoder`.
+#[allow(clippy::too_many_arguments)]
+fn encode_game_pass(
+    encoder: &mut wgpu::CommandEncoder,
+    color: &wgpu::TextureView,
+    depth: &wgpu::TextureView,
+    pipeline: &wgpu::RenderPipeline,
+    bind_group: &wgpu::BindGroup,
+    vertex_buffer: &wgpu::Buffer,
+    index_buffer: &wgpu::Buffer,
+    num_indices: u32,
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: color,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: 0.004,
+                    g: 0.005,
+                    b: 0.010,
+                    a: 1.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: depth,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, bind_group, &[]);
+    pass.set_vertex_buffer(0, vertex_buffer.slice(..));
+    pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+    pass.draw_indexed(0..num_indices, 0, 0..1);
+}
+
+/// Headless capture settings parsed from `--capture <dir> [--frames N] [--fps F] [--size WxH]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CaptureOptions {
+    pub out_dir: std::path::PathBuf,
+    pub frames: u32,
+    pub fps: f32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl CaptureOptions {
+    /// Returns `None` unless `--capture <dir>` is present.
+    pub fn from_args<I: IntoIterator<Item = String>>(args: I) -> Option<Self> {
+        let args: Vec<String> = args.into_iter().collect();
+        let value = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .and_then(|i| args.get(i + 1))
+                .cloned()
+        };
+        let out_dir = std::path::PathBuf::from(value("--capture")?);
+        let frames = value("--frames").and_then(|v| v.parse().ok()).unwrap_or(1).max(1);
+        let fps = value("--fps")
+            .and_then(|v| v.parse().ok())
+            .filter(|f: &f32| *f > 0.0)
+            .unwrap_or(60.0);
+        let (width, height) = value("--size")
+            .and_then(|v| {
+                let (w, h) = v.split_once('x')?;
+                Some((w.parse().ok()?, h.parse().ok()?))
+            })
+            .filter(|&(w, h): &(u32, u32)| w > 0 && h > 0)
+            .unwrap_or((1280, 720));
+        Some(Self {
+            out_dir,
+            frames,
+            fps,
+            width,
+            height,
+        })
+    }
+}
+
+/// Render `opts.frames` frames headlessly (no window) at a fixed timestep of `1 / fps` and
+/// write them as `frame_00000.png`, ... into `opts.out_dir`. Input sets are empty, so the
+/// game advances only through its own update logic. Assemble with e.g.
+/// `ffmpeg -framerate 60 -i frame_%05d.png -pix_fmt yuv420p out.mp4`.
+pub fn capture_frames_offscreen(app: &mut impl GameApp, opts: &CaptureOptions) -> Result<(), String> {
+    std::fs::create_dir_all(&opts.out_dir).map_err(|e| e.to_string())?;
+    let (width, height) = (opts.width, opts.height);
+    // Same sRGB-encoding behaviour as the default macOS/Metal surface format (Bgra8UnormSrgb)
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+
+    let instance = wgpu::Instance::default();
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: None,
+        force_fallback_adapter: false,
+    }))
+    .ok_or("No GPU adapter found")?;
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &wgpu::DeviceDescriptor {
+            label: Some("Capture Device"),
+            required_features: wgpu::Features::empty(),
+            required_limits: wgpu::Limits::default(),
+        },
+        None,
+    ))
+    .map_err(|e| e.to_string())?;
+
+    let color_tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Capture Color"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let color_view = color_tex.create_view(&wgpu::TextureViewDescriptor::default());
+    let depth_view = create_depth_texture(&device, width, height);
+
+    let padded_row =
+        (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("Capture Readback"),
+        size: (padded_row * height) as u64,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+
+    let mut camera_uniform = CameraUniform {
+        view_proj: [[0.0; 4]; 4],
+        view_position: [0.0; 4],
+    };
+    let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Camera"),
+        contents: bytemuck::cast_slice(&[camera_uniform]),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    });
+    let mut scene_uniform = SceneUniform::default();
+    let scene_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("Scene"),
+        contents: bytemuck::cast_slice(&[scene_uniform]),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    });
+    let (bind_group, pipeline) = create_game_pipeline(
+        &device,
+        &camera_buffer,
+        &scene_buffer,
+        &app.shader_source(),
+        format,
+    );
+
+    let mut camera = FpsCamera::default();
+    let mut collision_world = CollisionWorld::new();
+    let mut audio_engine = AudioEngine::new();
+    let empty_keys: HashSet<KeyCode> = HashSet::new();
+    let empty_mouse: HashSet<WinitMouseButton> = HashSet::new();
+    let mut quit = false;
+    let dt = 1.0 / opts.fps;
+
+    app.init();
+    let (mut verts, mut idx) = app.build_mesh();
+
+    for frame in 0..opts.frames {
+        let elapsed = frame as f32 * dt;
+        scene_uniform.params[0] = elapsed;
+        scene_uniform.hud_info = [width as f32, height as f32, 0.0, 0.0];
+        {
+            let mut ctx = UpdateCtx {
+                camera: &mut camera,
+                scene: &mut scene_uniform,
+                collision: &mut collision_world,
+                audio: &mut audio_engine,
+                time: elapsed,
+                dt,
+                resolution: (width, height),
+                frame: frame as u64,
+                keys_held: &empty_keys,
+                keys_just_pressed: &empty_keys,
+                mouse_just_pressed: &empty_mouse,
+                mouse_held_set: &empty_mouse,
+                mouse_delta_val: (0.0, 0.0),
+                mouse_pos_val: (0.0, 0.0),
+                quit_flag: &mut quit,
+            };
+            app.update(&mut ctx);
+        }
+        if app.is_dynamic_mesh() || frame == 0 {
+            let (v, i) = app.build_mesh();
+            if !i.is_empty() {
+                verts = v;
+                idx = i;
+            }
+        }
+        if idx.is_empty() {
+            return Err("build_mesh() produced no indices".into());
+        }
+        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Capture Vertices"),
+            contents: bytemuck::cast_slice(&verts),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Capture Indices"),
+            contents: bytemuck::cast_slice(&idx),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
+        let proj = perspective(Deg(70.0), width as f32 / height as f32, 0.1, 500.0);
+        camera_uniform.view_proj = (proj * camera.view_matrix()).into();
+        camera_uniform.view_position = [camera.position.x, camera.position.y, camera.position.z, 1.0];
+        queue.write_buffer(&camera_buffer, 0, bytemuck::cast_slice(&[camera_uniform]));
+        queue.write_buffer(&scene_buffer, 0, bytemuck::cast_slice(&[scene_uniform]));
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        encode_game_pass(
+            &mut encoder,
+            &color_view,
+            &depth_view,
+            &pipeline,
+            &bind_group,
+            &vertex_buffer,
+            &index_buffer,
+            idx.len() as u32,
+        );
+        encoder.copy_texture_to_buffer(
+            color_tex.as_image_copy(),
+            wgpu::ImageCopyBuffer {
+                buffer: &readback,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit(std::iter::once(encoder.finish()));
+
+        let slice = readback.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        device.poll(wgpu::Maintain::Wait);
+        rx.recv().map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+        let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+        {
+            let data = slice.get_mapped_range();
+            for row in 0..height {
+                let start = (row * padded_row) as usize;
+                pixels.extend_from_slice(&data[start..start + (width * 4) as usize]);
+            }
+        }
+        readback.unmap();
+
+        let img = image::RgbaImage::from_raw(width, height, pixels).ok_or("bad frame buffer size")?;
+        img.save(opts.out_dir.join(format!("frame_{frame:05}.png")))
+            .map_err(|e| e.to_string())?;
+        if quit {
+            break;
+        }
+    }
+    println!(
+        "Captured {} frame(s) at {}x{} -> {}",
+        opts.frames,
+        width,
+        height,
+        opts.out_dir.display()
+    );
+    Ok(())
+}
+
 // ─── run_game() — the single entry point ───────────────────────────────────
 
 /// Launch a game. Handles ALL wgpu, window, and event loop boilerplate.
@@ -461,6 +831,14 @@ fn create_depth_texture(device: &wgpu::Device, w: u32, h: u32) -> wgpu::TextureV
 /// fn main() { run_game(MyGame); }
 /// ```
 pub fn run_game(mut app: impl GameApp + 'static) {
+    if let Some(opts) = CaptureOptions::from_args(std::env::args()) {
+        if let Err(e) = capture_frames_offscreen(&mut app, &opts) {
+            eprintln!("Offscreen capture failed: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let event_loop = EventLoop::new().unwrap();
     event_loop.set_control_flow(ControlFlow::Poll);
 
@@ -534,90 +912,14 @@ pub fn run_game(mut app: impl GameApp + 'static) {
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     });
 
-    // ── Bind group layout + bind group ─────────────────────────────
-    let bind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Uniforms"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
-    });
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("Uniforms"),
-        layout: &bind_layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: camera_buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: scene_buffer.as_entire_binding(),
-            },
-        ],
-    });
-
-    // ── Pipeline ───────────────────────────────────────────────────
-    let shader_src = app.shader_source();
-    let shader_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("Game Shader"),
-        source: wgpu::ShaderSource::Wgsl(shader_src.into()),
-    });
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: None,
-        bind_group_layouts: &[&bind_layout],
-        push_constant_ranges: &[],
-    });
-    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("Game Pipeline"),
-        layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: &shader_module,
-            entry_point: "vs_main",
-            buffers: &[GameVertex::LAYOUT],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &shader_module,
-            entry_point: "fs_main",
-            targets: &[Some(wgpu::ColorTargetState {
-                format: config.format,
-                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        primitive: wgpu::PrimitiveState {
-            topology: wgpu::PrimitiveTopology::TriangleList,
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: true,
-            depth_compare: wgpu::CompareFunction::LessEqual,
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview: None,
-    });
+    // ── Bind group + pipeline ──────────────────────────────────────
+    let (bind_group, pipeline) = create_game_pipeline(
+        &device,
+        &camera_buffer,
+        &scene_buffer,
+        &app.shader_source(),
+        config.format,
+    );
 
     // ── State ──────────────────────────────────────────────────────
     let mut camera = FpsCamera::default();
@@ -780,39 +1082,16 @@ pub fn run_game(mut app: impl GameApp + 'static) {
                         .create_view(&wgpu::TextureViewDescriptor::default());
                     let mut encoder =
                         device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-                    {
-                        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                            label: None,
-                            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                                view: &view,
-                                resolve_target: None,
-                                ops: wgpu::Operations {
-                                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                                        r: 0.004,
-                                        g: 0.005,
-                                        b: 0.010,
-                                        a: 1.0,
-                                    }),
-                                    store: wgpu::StoreOp::Store,
-                                },
-                            })],
-                            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                                view: &depth_view,
-                                depth_ops: Some(wgpu::Operations {
-                                    load: wgpu::LoadOp::Clear(1.0),
-                                    store: wgpu::StoreOp::Store,
-                                }),
-                                stencil_ops: None,
-                            }),
-                            timestamp_writes: None,
-                            occlusion_query_set: None,
-                        });
-                        pass.set_pipeline(&pipeline);
-                        pass.set_bind_group(0, &bind_group, &[]);
-                        pass.set_vertex_buffer(0, vertex_buffer.slice(..));
-                        pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
-                        pass.draw_indexed(0..num_indices, 0, 0..1);
-                    }
+                    encode_game_pass(
+                        &mut encoder,
+                        &view,
+                        &depth_view,
+                        &pipeline,
+                        &bind_group,
+                        &vertex_buffer,
+                        &index_buffer,
+                        num_indices,
+                    );
                     queue.submit(std::iter::once(encoder.finish()));
                     output.present();
                 }
@@ -846,6 +1125,31 @@ mod tests {
     use super::*;
 
     // ── MeshBuilder Tests ──────────────────────────────────────────
+
+    #[test]
+    fn capture_options_parse_defaults_and_overrides() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(CaptureOptions::from_args(a(&["game"])), None);
+        let d = CaptureOptions::from_args(a(&["game", "--capture", "out"])).unwrap();
+        assert_eq!((d.frames, d.fps, d.width, d.height), (1, 60.0, 1280, 720));
+        let o = CaptureOptions::from_args(a(&[
+            "game",
+            "--capture",
+            "o",
+            "--frames",
+            "90",
+            "--fps",
+            "30",
+            "--size",
+            "640x360",
+        ]))
+        .unwrap();
+        assert_eq!((o.frames, o.fps, o.width, o.height), (90, 30.0, 640, 360));
+        // Invalid values fall back to defaults
+        let bad =
+            CaptureOptions::from_args(a(&["g", "--capture", "o", "--frames", "x", "--size", "0x5"])).unwrap();
+        assert_eq!((bad.frames, bad.width, bad.height), (1, 1280, 720));
+    }
 
     #[test]
     fn floor_has_correct_geometry() {

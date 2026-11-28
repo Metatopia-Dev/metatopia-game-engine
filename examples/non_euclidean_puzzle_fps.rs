@@ -1,11 +1,12 @@
 //! CHRONO-PORTAL: Non-Euclidean Puzzle & Relativistic FPS Game (Antichamber × Portal)
 //!
-//! A 5-Chamber playable Non-Euclidean puzzle and combat game powered by Metatopia Engine:
+//! A 6-Chamber playable Non-Euclidean puzzle and combat game powered by Metatopia Engine:
 //! - Chamber 1: Geodesic Laser Routing through Portals (`ManifoldRaycaster::cast_geodesic_ray`)
 //! - Chamber 2: Scale-Changing Non-Euclidean Portals (Non-isometric portal transform)
 //! - Chamber 3: Klein Bottle K^3 Chirality Lock (`Metric::klein_bottle_distance_3d` & handedness inversion)
 //! - Chamber 4: Schwarzschild Black Hole & Morris-Thorne Wormhole (`SchwarzschildBlackHole` + `MorrisThorneWormhole`)
 //! - Chamber 5: Cross-Portal Sentinel Boss Arena (`NetServer::resolve_cross_portal_shot`)
+//! - Chamber 6: Kerr Ergosphere & Penrose Process (`KerrBlackHole` frame dragging; R/F tune spin)
 
 use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
 use metatopia_engine::geometry::ProceduralMesh;
@@ -16,13 +17,18 @@ use metatopia_engine::net::protocol::EntityState;
 use metatopia_engine::net::server::NetServer;
 use metatopia_engine::particles::ParticleSystem;
 use metatopia_engine::quickstart::*;
-use metatopia_engine::relativity::{MorrisThorneWormhole, SchwarzschildBlackHole, WormholeState};
+use metatopia_engine::relativity::{
+    KerrBlackHole, MorrisThorneWormhole, SchwarzschildBlackHole, WormholeState,
+};
 
 const SHADER_SRC: &str = include_str!("../shaders/non_euclidean_puzzle.wgsl");
+const CHAMBERS: usize = 6;
+/// Spin at which the equatorial ergoregion is >= 0.5 M thick: r_+ <= 1.5 M  <=>  a* >= sqrt(3)/2
+const KERR_SPIN_UNLOCK: f32 = 0.866_025_4;
 
 pub struct ChronoPortalGame {
-    pub current_chamber: usize, // 1..=5
-    pub chambers_solved: [bool; 5],
+    pub current_chamber: usize, // 1..=CHAMBERS
+    pub chambers_solved: [bool; CHAMBERS],
     pub manifold: Manifold,
     pub player_chart: ChartId,
     pub player_scale: f32,
@@ -34,6 +40,11 @@ pub struct ChronoPortalGame {
     pub black_hole: SchwarzschildBlackHole,
     pub wormhole: MorrisThorneWormhole,
     pub wormhole_state: WormholeState,
+    pub kerr: KerrBlackHole,
+    pub kerr_probe: Point3<f32>,
+    pub kerr_probe_dphi: f32,
+    /// `--demo`: ramp Kerr spin 0.3 -> 0.95 automatically in Chamber 6 (as if holding R)
+    pub demo_spin_ramp: bool,
     pub sentinel_pos: Point3<f32>,
     pub sentinel_hp: f32,
     pub net_server: NetServer,
@@ -79,6 +90,9 @@ impl ChronoPortalGame {
             dphi: 0.05,
         };
 
+        let kerr = KerrBlackHole::new(Point3::new(9.0, 3.0, -9.0), 1.0, 0.3);
+        let kerr_probe = Point3::new(kerr.center.x + 1.75, kerr.center.y, kerr.center.z);
+
         let sentinel_pos = Point3::new(0.0, 1.5, -10.0);
         let mut net_server = NetServer::bind("127.0.0.1:0", 60).expect("Failed to bind local NetServer");
         net_server.entities.insert(
@@ -97,7 +111,7 @@ impl ChronoPortalGame {
 
         let mut game = Self {
             current_chamber: 1,
-            chambers_solved: [false; 5],
+            chambers_solved: [false; CHAMBERS],
             manifold,
             player_chart: ChartId(0),
             player_scale: 1.0,
@@ -109,6 +123,10 @@ impl ChronoPortalGame {
             black_hole,
             wormhole,
             wormhole_state,
+            kerr,
+            kerr_probe,
+            kerr_probe_dphi: 0.0,
+            demo_spin_ramp: false,
             sentinel_pos,
             sentinel_hp: 100.0,
             net_server,
@@ -245,13 +263,44 @@ impl ChronoPortalGame {
                         "CHAMBER 5 SOLVED: SENTINEL BOSS DEFEATED VIA CROSS-PORTAL GEODESIC SHOT!".into();
                 }
             }
+            6 => {
+                // Chamber 6: Kerr Ergosphere & Penrose Process.
+                // The probe sits on the equator at r = 1.75 M, inside the static limit (always 2M on the
+                // equator). At low spin r_+ > 1.75 M, so the probe is behind the horizon. Spinning the
+                // hole up to a* >= sqrt(3)/2 pulls r_+ down to <= 1.5 M, opening the ergoregion around
+                // the probe; there frame dragging forbids static observers and drags it prograde.
+                self.curvature_k = -0.6;
+                if auto_solve {
+                    self.kerr.set_spin(0.95);
+                }
+                let steps = if auto_solve { 120 } else { 1 };
+                let mut dphi = 0.0;
+                for _ in 0..steps {
+                    let (r, _) = self.kerr.spherical(self.kerr_probe);
+                    if r <= self.kerr.outer_horizon() {
+                        break;
+                    }
+                    dphi += self.kerr.frame_dragging_omega(r) * dt;
+                    self.kerr_probe = self.kerr.zamo_drift(self.kerr_probe, dt);
+                }
+                self.kerr_probe_dphi += dphi;
+                let in_ergo = self.kerr.in_ergoregion(self.kerr_probe);
+                if self.kerr.spin >= KERR_SPIN_UNLOCK && in_ergo && self.kerr_probe_dphi > 0.0 {
+                    self.chambers_solved[5] = true;
+                    self.status_banner = format!(
+                        "CHAMBER 6 SOLVED: ERGOREGION OPEN (a* = {:.3}), PENROSE ETA_MAX = {:.1}%!",
+                        self.kerr.spin,
+                        self.kerr.penrose_max_efficiency() * 100.0
+                    );
+                }
+            }
             _ => {}
         }
     }
 
-    /// Run a complete automated 5-chamber playthrough verification
+    /// Run a complete automated chamber playthrough verification
     pub fn verify_all_chambers(&mut self) {
-        for c in 1..=5 {
+        for c in 1..=CHAMBERS {
             self.current_chamber = c;
             self.step_chamber_logic(0.02, true);
             assert!(
@@ -298,15 +347,22 @@ impl GameApp for ChronoPortalGame {
 
     fn update(&mut self, ctx: &mut UpdateCtx) {
         if !self.camera_initialized {
-            ctx.camera.position = Vector3::new(0.0, 2.2, 6.5);
-            ctx.camera.pitch = -0.1;
+            if self.current_chamber == 6 {
+                // Frame the Kerr hole at (9, 3, -9) from ~10.6 units out, 19 deg above the disk plane
+                ctx.camera.position = Vector3::new(9.0, 6.5, 1.0);
+                ctx.camera.yaw = -std::f32::consts::FRAC_PI_2;
+                ctx.camera.pitch = -0.337;
+            } else {
+                ctx.camera.position = Vector3::new(0.0, 2.2, 6.5);
+                ctx.camera.pitch = -0.1;
+            }
             ctx.camera.move_speed = 9.0;
             self.camera_initialized = true;
         }
 
         ctx.default_camera_movement();
 
-        // Chamber Switching (Keys 1..5)
+        // Chamber Switching (Keys 1..6)
         if ctx.key_pressed(VirtualKey::Digit1) {
             self.current_chamber = 1;
         }
@@ -323,6 +379,22 @@ impl GameApp for ChronoPortalGame {
         }
         if ctx.key_pressed(VirtualKey::Digit5) {
             self.current_chamber = 5;
+        }
+        if ctx.key_pressed(VirtualKey::Digit6) {
+            self.current_chamber = 6;
+        }
+
+        // Kerr spin tuning (R/F, or automatic ramp with --demo) in Chamber 6
+        if self.current_chamber == 6 {
+            if self.demo_spin_ramp && ctx.time > 1.0 && self.kerr.spin < 0.95 {
+                self.kerr.set_spin((self.kerr.spin + 0.16 * ctx.dt).min(0.95));
+            }
+            if ctx.key_held(VirtualKey::KeyR) {
+                self.kerr.set_spin(self.kerr.spin + 0.25 * ctx.dt);
+            }
+            if ctx.key_held(VirtualKey::KeyF) {
+                self.kerr.set_spin(self.kerr.spin - 0.25 * ctx.dt);
+            }
         }
 
         // Interactive Laser Rotation (Q/E) or Fire Cross-Portal Shot (Left Mouse / Space)
@@ -385,6 +457,18 @@ impl GameApp for ChronoPortalGame {
             self.black_hole.center.y,
             self.black_hole.center.z,
             self.black_hole.schwarzschild_radius,
+        ];
+        ctx.scene.extra1 = [
+            self.kerr.center.x,
+            self.kerr.center.y,
+            self.kerr.center.z,
+            self.kerr.mass,
+        ];
+        ctx.scene.extra2 = [
+            self.kerr.spin,
+            self.kerr.outer_horizon(),
+            self.kerr.frame_dragging_omega(self.kerr.outer_horizon()),
+            self.kerr.isco_radius(true),
         ];
     }
 
@@ -479,6 +563,51 @@ impl GameApp for ChronoPortalGame {
             }
         }
 
+        // 4b. Kerr Black Hole: horizon r_+ (object_id = 3.0), oblate ergosphere shell (6.0),
+        //     prograde ISCO disk (7.0) and frame-dragged probe (1.0, glows when inside the ergoregion)
+        let k = &self.kerr;
+        let kc = k.center;
+        let (kh_v, kh_i) = ProceduralMesh::capsule(k.outer_horizon(), 0.0001, 12, 24, [0.01, 0.01, 0.02]);
+        let kh_base = verts.len() as u32;
+        for v in kh_v {
+            let pos = [v.position[0] + kc.x, v.position[1] + kc.y, v.position[2] + kc.z];
+            verts.push(GameVertex::new(pos, v.normal, v.color, [0.0, 0.9, 0.0, 3.0]));
+        }
+        indices.extend(kh_i.into_iter().map(|i| kh_base + i));
+
+        let (ke_v, ke_i) = ProceduralMesh::capsule(1.0, 0.0001, 16, 32, [0.55, 0.25, 1.0]);
+        let ke_base = verts.len() as u32;
+        for v in ke_v {
+            let d = Vector3::new(v.position[0], v.position[1], v.position[2]);
+            let len = d.magnitude().max(1e-6);
+            let sin_theta = ((d.x * d.x + d.z * d.z).sqrt() / len).clamp(0.0, 1.0);
+            let r = k.ergosphere_radius(sin_theta) * 1.002;
+            let p = d / len * r;
+            let pos = [p.x + kc.x, p.y + kc.y, p.z + kc.z];
+            verts.push(GameVertex::new(pos, v.normal, v.color, [0.2, 0.4, 1.4, 6.0]));
+        }
+        indices.extend(ke_i.into_iter().map(|i| ke_base + i));
+
+        let isco = k.isco_radius(true);
+        let (kd_v, kd_i) = ProceduralMesh::ring(isco, isco * 1.6, 96, [1.0, 0.55, 0.15]);
+        let kd_base = verts.len() as u32;
+        for v in kd_v {
+            let pos = [v.position[0] + kc.x, v.position[1] + kc.y, v.position[2] + kc.z];
+            verts.push(GameVertex::new(pos, v.normal, v.color, [0.6, 0.2, 2.6, 7.0]));
+        }
+        indices.extend(kd_i.into_iter().map(|i| kd_base + i));
+
+        let (kp_v, kp_i) = ProceduralMesh::capsule(0.09, 0.0001, 6, 10, [0.1, 1.0, 0.6]);
+        let kp_base = verts.len() as u32;
+        let probe_on = self.kerr.in_ergoregion(self.kerr_probe);
+        for v in kp_v {
+            let p = self.kerr_probe;
+            let pos = [v.position[0] + p.x, v.position[1] + p.y, v.position[2] + p.z];
+            let emissive = if probe_on { 4.0 } else { 0.6 };
+            verts.push(GameVertex::new(pos, v.normal, v.color, [0.0, 0.3, emissive, 1.0]));
+        }
+        indices.extend(kp_i.into_iter().map(|i| kp_base + i));
+
         // 5. Cross-Portal Sentinel Boss in Destination Chart
         if self.sentinel_hp > 0.0 {
             let (s_v, s_i) = ProceduralMesh::capsule(0.9, 1.4, 10, 18, [1.0, 0.15, 0.35]);
@@ -496,9 +625,9 @@ impl GameApp for ChronoPortalGame {
             }
         }
 
-        // 6. 5-Chamber Progression Indicators at Top of Screen (2D HUD)
-        for i in 0..5 {
-            let x0 = -0.55 + (i as f32) * 0.23;
+        // 6. Chamber Progression Indicators at Top of Screen (2D HUD)
+        for i in 0..CHAMBERS {
+            let x0 = -0.67 + (i as f32) * 0.23;
             let x1 = x0 + 0.19;
             let col = if self.chambers_solved[i] {
                 [0.1, 0.95, 0.45]
@@ -545,7 +674,7 @@ fn main() {
         assert!(!verts.is_empty() && !indices.is_empty());
         let active_chart = game.wormhole.active_chart(game.wormhole_state.l);
         println!("====================================================================");
-        println!("  CHRONO-PORTAL: 5-CHAMBER NON-EUCLIDEAN PUZZLE & FPS VERIFIED");
+        println!("  CHRONO-PORTAL: 6-CHAMBER NON-EUCLIDEAN PUZZLE & FPS VERIFIED");
         println!("====================================================================");
         println!("  • Chamber 1 (Geodesic Laser Routing)        : SOLVED (Chart 0 -> 1)");
         println!(
@@ -565,6 +694,13 @@ fn main() {
             game.sentinel_hp
         );
         println!(
+            "  • Chamber 6 (Kerr Ergosphere & Penrose)     : SOLVED (a* = {:.3}, r+ = {:.3} M, ISCO = {:.3} M, eta = {:.1}%)",
+            game.kerr.spin,
+            game.kerr.outer_horizon() / game.kerr.mass,
+            game.kerr.isco_radius(true) / game.kerr.mass,
+            game.kerr.penrose_max_efficiency() * 100.0
+        );
+        println!(
             "  • Procedural Scene Geometry                 : {} verts / {} indices",
             verts.len(),
             indices.len()
@@ -573,5 +709,17 @@ fn main() {
         return;
     }
 
-    run_game(ChronoPortalGame::new());
+    let mut game = ChronoPortalGame::new();
+    // `--chamber <1..=6>` starts in a given chamber (6 frames the Kerr ergosphere)
+    if let Some(n) = args
+        .iter()
+        .position(|a| a == "--chamber")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|n| (1..=CHAMBERS).contains(n))
+    {
+        game.current_chamber = n;
+    }
+    game.demo_spin_ramp = args.iter().any(|a| a == "--demo");
+    run_game(game);
 }

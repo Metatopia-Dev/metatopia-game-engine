@@ -1,5 +1,6 @@
 // CHRONO-PORTAL: Non-Euclidean Puzzle & Relativistic FPS Shader
 // Combines Riemannian curvature vertex projection, Schwarzschild accretion Doppler glow,
+// Kerr ergosphere frame-dragging bands + beamed ISCO disk,
 // recursive portal aperture interferometry, and 2D tactical HUD rendering.
 
 struct CameraUniform {
@@ -15,8 +16,8 @@ struct SceneUniform {
     params: vec4<f32>,         // x: time, y: chamber_idx, z: laser_locked, w: wormhole_throat
     game_data: vec4<f32>,      // x: time, y: curvature_k, z: chirality, w: boss_hp_ratio
     extra0: vec4<f32>,         // x: bh_pos.x, y: bh_pos.y, z: bh_pos.z, w: r_s
-    extra1: vec4<f32>,
-    extra2: vec4<f32>,
+    extra1: vec4<f32>,         // x: kerr_pos.x, y: kerr_pos.y, z: kerr_pos.z, w: M
+    extra2: vec4<f32>,         // x: a_star, y: r_plus, z: omega(r_plus), w: prograde ISCO
     extra3: vec4<f32>,
     hud_info: vec4<f32>,
 };
@@ -128,6 +129,55 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         base_color = in.color * beaming;
     }
 
+    // Event horizons (object_id == 3.0): no light escapes, so render black; a thin Fresnel rim
+    // stands in for the lensed photon ring so the silhouette reads against the dark sky.
+    if (abs(object_id - 3.0) < 0.1) {
+        let rim = pow(1.0 - NdotV, 6.0);
+        let ring = vec3<f32>(1.0, 0.62, 0.3) * rim * 0.9;
+        return vec4<f32>(aces_tonemap(ring), 1.0);
+    }
+
+    // Kerr Ergosphere Frame-Dragging Bands (object_id == 6.0).
+    // Only thin spiral bands survive (rest discarded) so the shell never occludes the horizon/disk.
+    // Bands rotate prograde about +y at the horizon frame-dragging rate omega(r_+).
+    if (abs(object_id - 6.0) < 0.1) {
+        let local = in.world_pos - scene.extra1.xyz;
+        let m = max(scene.extra1.w, 1e-4);
+        let a_star = scene.extra2.x;
+        let phi = atan2(-local.z, local.x);
+        let u = phi * 12.0 / 6.2831853 + local.y / m * 2.0 * a_star - t * scene.extra2.z * 2.0;
+        let d = abs(fract(u) - 0.5);
+        let w = max(fwidth(u) * 1.25, 0.03);
+        let band = smoothstep(0.5 - w, 0.5, d);
+        if (band < 0.05) {
+            discard;
+        }
+        let glow = mix(vec3<f32>(0.35, 0.2, 1.0), vec3<f32>(0.0, 0.9, 1.0), a_star);
+        return vec4<f32>(aces_tonemap(glow * (1.2 + 2.0 * a_star)), band * 0.85);
+    }
+
+    // Kerr ISCO Disk: special-relativistic beaming + gravitational redshift (object_id == 7.0)
+    if (abs(object_id - 7.0) < 0.1) {
+        let local = in.world_pos - scene.extra1.xyz;
+        let m = max(scene.extra1.w, 1e-4);
+        let r = max(length(local.xz), 1e-3);
+        let isco = max(scene.extra2.w, 1e-3);
+        // Prograde orbit about +y: velocity direction (z, 0, -x); Keplerian beta = sqrt(M/r), capped
+        let beta = min(sqrt(m / r), 0.7);
+        let v_dir = normalize(vec3<f32>(local.z, 0.0, -local.x));
+        let cos_v = dot(v_dir, V);
+        let gamma = 1.0 / sqrt(1.0 - beta * beta);
+        let delta = 1.0 / (gamma * (1.0 - beta * cos_v));
+        let g_redshift = sqrt(max(1.0 - 2.0 * m / r, 0.05));
+        let g = delta * g_redshift;
+        // Novikov-Thorne-like T ~ r^-3/4 falloff from the ISCO, plus orbiting streaks
+        let temp = pow(isco / r, 0.75);
+        let streak = 0.75 + 0.25 * sin(atan2(-local.z, local.x) * 14.0 + log(r) * 9.0 - t * beta * 6.0);
+        let hot = mix(vec3<f32>(0.85, 0.16, 0.03), vec3<f32>(1.0, 0.68, 0.28), clamp(temp * g * 0.8, 0.0, 1.0));
+        let intensity = pow(g, 4.0) * temp * streak * 0.7;
+        return vec4<f32>(aces_tonemap(hot * intensity), 1.0);
+    }
+
     let diffuse = base_color * (1.0 - metallic) * NdotL;
     let ambient = base_color * vec3<f32>(0.16, 0.20, 0.28) * 0.45;
     var hdr = ambient + (diffuse + spec * F) * scene.sun_color.rgb + base_color * emissive;
@@ -141,7 +191,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         hdr += grid_tint * line * 0.45;
     }
 
-    let mapped = aces_tonemap(hdr);
-    let gamma = pow(mapped, vec3<f32>(1.0 / 2.2));
-    return vec4<f32>(gamma, 1.0);
+    // Output linear: the swapchain / capture target is *Srgb and applies the sRGB encode itself
+    return vec4<f32>(aces_tonemap(hdr), 1.0);
 }
