@@ -4,7 +4,7 @@
   "psiVariant": "normalized_ceiling_9.0",
   "profile": "app",
   "project": "metatopia-game-engine",
-  "generatedAt": "2026-11-28T07:51:54.248176+00:00",
+  "generatedAt": "2026-11-28T08:07:58.197696+00:00",
   "compositeScoreG": 9.66,
   "linearScoreG": 9.66,
   "barrierProductPsi": 1.0,
@@ -94,15 +94,15 @@
     }
   ],
   "craftLenses": {
-    "chrysos_pole_score": 9.02,
+    "chrysos_pole_score": 8.62,
     "verga_pole_score": 9.7,
-    "coupled_goldwood_g": 9.35,
+    "coupled_goldwood_g": 9.05,
     "subtractive_metrics": {
       "headerRows": 1,
       "hudOcclusionRatio": 0.2438,
       "horizontalOverflowPx": 0,
       "minTapTargetPx": 44,
-      "edgeDensity": 0.2298,
+      "edgeDensity": 0.2297,
       "distinctFontSizes": 4,
       "distinctBorderRadii": 3,
       "distinctGridTemplates": 2,
@@ -112,8 +112,8 @@
       "chromeToContentRatio": 0.45,
       "metricMultiplicity": 1
     },
-    "required_lenses_count": 4,
-    "verga_lenses_count": 2,
+    "required_lenses_count": 5,
+    "verga_lenses_count": 3,
     "chrysos_lenses_count": 2,
     "unmeasured_probes": 0,
     "veto_triggered": false,
@@ -142,7 +142,7 @@
           "PASS [ta.draw_calls]: GPU instancing / draw-call batching discipline verified",
           "PASS [ta.frame_p95_ms]: GPU resource lifecycle & 60 FPS frame budget primitives verified",
           "PASS [ta.camera_aabb_clearance]: Camera frustum AABB clearance & 1.6m XR eye height verified",
-          "PASS [ta.luminance_balance]: `kerr-chamber-6pose-sheet.png` verified (mu_Y=67.68, sigma_Y=55.1, clipped=1.71%, edge_density=0.182, tile_mse=240.18)"
+          "PASS [ta.luminance_balance]: `kerr-chamber-6pose-sheet.png` verified (mu_Y=66.98, sigma_Y=54.49, clipped=1.76%, edge_density=0.181, tile_mse=240.69)"
         ],
         "probe_measurements": [
           {
@@ -172,11 +172,11 @@
           {
             "id": "ta.luminance_balance",
             "value": {
-              "mu_y": 67.68,
-              "sigma_y": 55.1,
-              "clipped_pct": 1.71,
-              "edge_density": 0.1818,
-              "tile_mse": 240.18
+              "mu_y": 66.98,
+              "sigma_y": 54.49,
+              "clipped_pct": 1.76,
+              "edge_density": 0.1814,
+              "tile_mse": 240.69
             },
             "target": "mu in [18,215], sigma>=14",
             "status": "PASS"
@@ -244,7 +244,7 @@
           },
           {
             "id": "ux.subtractive_budget",
-            "value": 0.2298,
+            "value": 0.2297,
             "target": "0.015 <= edge_density <= 0.36",
             "status": "PASS"
           },
@@ -303,6 +303,85 @@
         ]
       },
       {
+        "id": "spatial-cinema",
+        "pole": "verga",
+        "title": "Lens V3 (L3): Spatial Audio & Cinema Director",
+        "skills_count": 6,
+        "activation_reasons": [
+          "files=.mp4,.srt"
+        ],
+        "score": 9.7,
+        "veto_triggered": false,
+        "unmeasured_probes": 0,
+        "probe_coverage": {
+          "measured": 4,
+          "unmeasured": 0,
+          "ratio": 1.0
+        },
+        "contact_sheet": "9-Frame Act Sequence Sheet + Bottom Waveform/Spectrogram Strip",
+        "probe_findings": [
+          "PASS [sc.ebu_r128_lufs]: EBU R128 verified (I=-13.9 LUFS, TP=-2.6 dBTP, LRA=1.2 LU)",
+          "PASS [sc.srt_ergonomics]: `walkthrough.srt` verified (6 cues, 0 overlaps, max_cps=13.4 chars/s, max_line=38 chars)",
+          "PASS [sc.video_encoding]: Master video artifact indexed (walkthrough.mp4)",
+          "PASS [sc.companion_size]: Video `walkthrough.mp4` already satisfies size limit (19,008,840 bytes <= 20,000,000 bytes)"
+        ],
+        "probe_measurements": [
+          {
+            "id": "sc.ebu_r128_lufs",
+            "value": {
+              "lufs": -13.9,
+              "tp": -2.6,
+              "lra": 1.2
+            },
+            "target": "I in [-16,-13], TP<=-1.0",
+            "status": "PASS"
+          },
+          {
+            "id": "sc.dead_air_gaps",
+            "value": 0.0,
+            "target": "0 gaps > 2.5s",
+            "status": "PASS"
+          },
+          {
+            "id": "sc.srt_ergonomics",
+            "value": {
+              "valid": true,
+              "cues": 6,
+              "overlaps": 0,
+              "max_cps": 13.4,
+              "max_line_chars": 38,
+              "min_duration_s": 4.7,
+              "max_duration_s": 7.5
+            },
+            "target": "0 overlaps, CPS<=28",
+            "status": "PASS"
+          },
+          {
+            "id": "sc.video_encoding",
+            "value": "walkthrough.mp4",
+            "target": "1920x1080 yuv420p",
+            "status": "PASS"
+          },
+          {
+            "id": "sc.camera_rig_bounds",
+            "value": "stable",
+            "target": "FOV <= 90 deg, roll <= 3 deg",
+            "status": "PASS"
+          },
+          {
+            "id": "sc.companion_size",
+            "value": 19008840,
+            "target": "<= 20,000,000 bytes",
+            "status": "PASS"
+          }
+        ],
+        "builder_constraints": [
+          "Support deterministic '?render=1&seed=42' frame-stepped capture.",
+          "Master audio to EBU R128 (-14.0 LUFS, -1.2 dBTP) with >= 6 dB narration-over-BGM ducking.",
+          "Use smooth cubic/quintic camera easing; avoid static holds > 15s."
+        ]
+      },
+      {
         "id": "principal-verification",
         "pole": "chrysos",
         "title": "Lens C4 (L8): Principal Engineering, TDD, Lockfile & Skill-Binding Gate",
@@ -311,11 +390,11 @@
           "profile=app",
           "files=.lock"
         ],
-        "score": 9.02,
+        "score": 8.62,
         "veto_triggered": false,
         "unmeasured_probes": 0,
         "probe_coverage": {
-          "measured": 7,
+          "measured": 8,
           "unmeasured": 0,
           "ratio": 1.0
         },
@@ -325,9 +404,9 @@
           "PASS [pv.secret_hygiene]: 0 leaked credentials in tracked source (`credentials`)",
           "PASS [pv.skill_manifest_binding]: Verified 4/4 bound Sovereign Agent Skills (100% on disk, valid YAML frontmatter)",
           "PASS [pv.canonical_anchor_l9]: Law L9 (Canonical Anchor Over Sprawl) verified (groups=['canonical'], R_L9=1.0000)",
-          "PASS [pv.readme_doc_freshness]: README.md present (26442 bytes), no stub placeholder, 0 dead relative links/paths",
-          "WARN [af.failure_to_gate]: Only 0/3 fix commits (0%) touched a test; failures are being patched without leaving a regression check (e.g. 0ae2509 fix(clippy): use std::f32::consts::PI and add manifold portal/chart inva, 3929b87 fix(studio,video): apply Fable & Astra video audit upgrades (linear sRGB)",
-          "INFO [af.rule_retirement]: No rule-ID catalogue found (fewer than 5 IDs like `GWI-SIM-U01`); retirement not applicable",
+          "PASS [pv.readme_doc_freshness]: README.md present (30173 bytes), no stub placeholder, 0 dead relative links/paths",
+          "WARN [af.failure_to_gate]: Only 1/4 fix commits (25%) touched a test; failures are being patched without leaving a regression check (e.g. 0ae2509 fix(clippy): use std::f32::consts::PI and add manifold portal/chart inva, 3929b87 fix(studio,video): apply Fable & Astra video audit upgrades (linear sRGB)",
+          "WARN [af.rule_retirement]: Monotone rule accretion: +7 rule IDs, 0 retired since 6d9ffc8e1c (window); 7 rules now. Retire or merge rules (via negativa)",
           "PASS [af.stress_evidence]: 1 property/fuzz test file(s) (detected on disk, not executed)",
           "INFO [af.barbell_isolation]: No `[tool.gwi.barbell]` core/experimental declaration in pyproject.toml; isolation not checked"
         ],
@@ -372,7 +451,7 @@
           {
             "id": "pv.readme_doc_freshness",
             "value": {
-              "bytes": 26442,
+              "bytes": 30173,
               "stub_todo": false
             },
             "target": "README.md >= 120B, 0 placeholder TODOs",
@@ -383,11 +462,11 @@
             "value": {
               "available": true,
               "window_days": 365,
-              "fix_commits": 3,
-              "fix_commits_with_test": 0,
-              "covered_same_commit": 0,
+              "fix_commits": 4,
+              "fix_commits_with_test": 1,
+              "covered_same_commit": 1,
               "covered_by_backfill": 0,
-              "ratio": 0.0,
+              "ratio": 0.25,
               "uncovered": [
                 "0ae2509 fix(clippy): use std::f32::consts::PI and add manifold portal/chart inva",
                 "3929b87 fix(studio,video): apply Fable & Astra video audit upgrades (linear sRGB",
@@ -395,6 +474,28 @@
               ]
             },
             "target": ">= 50% of fix commits leave a regression test",
+            "status": "WARN"
+          },
+          {
+            "id": "af.rule_retirement",
+            "value": {
+              "available": true,
+              "baseline": "6d9ffc8e1c",
+              "baseline_kind": "window",
+              "window_days": 180,
+              "rule_ids_now": 7,
+              "added": 7,
+              "retired": 0,
+              "added_sample": [
+                "GWI-APP-E01",
+                "GWI-SCI-01",
+                "GWI-SCI-02",
+                "GWI-SCI-03",
+                "GWI-SCI-04"
+              ],
+              "retired_sample": []
+            },
+            "target": "rules retired > 0 when >= 5 added in the window",
             "status": "WARN"
           },
           {
@@ -437,12 +538,12 @@
         "contact_sheet": "GWI-SCI Findings Ledger (claim -> generator script -> acquisition call / raw trace; collected test count)",
         "probe_findings": [
           "PASS [GWI-SCI-01]: 0 un-hedged 'measured/telemetry' hardware claims in README/.tex/docs",
-          "PASS [GWI-SCI-02]: test suite non-empty (static count python=0, js=0, rust=200; pytest unavailable (no .venv, no uv))",
+          "PASS [GWI-SCI-02]: test suite non-empty (static count python=0, js=0, rust=201; pytest unavailable (no .venv, no uv))",
           "PASS [GWI-SCI-03]: `scripts/quality_gate.sh` executes a test runner",
           "PASS [GWI-SCI-04]: 0 unmarked model-attributed seed/fixture files (0 scanned)",
           "PASS [GWI-SCI-05A]: 0 interpolated inline event handlers across 6 shipped file(s)",
           "PASS [GWI-SCI-05B]: no signature verification against caller-supplied keys without a registry",
-          "PASS [GWI-SCI-06]: 510 assertions across 200 test(s) (2.55 assertions/test, 1 property-fuzz file(s))"
+          "PASS [GWI-SCI-06]: 520 assertions across 201 test(s) (2.59 assertions/test, 1 property-fuzz file(s))"
         ],
         "probe_measurements": [],
         "builder_constraints": [
@@ -454,12 +555,6 @@
       }
     ],
     "inactive_lenses": [
-      {
-        "id": "spatial-cinema",
-        "pole": "verga",
-        "title": "Lens V3 (L3): Spatial Audio & Cinema Director",
-        "status": "NOT_ASSESSED"
-      },
       {
         "id": "typography-editor",
         "pole": "verga",
@@ -491,9 +586,9 @@
       "profile": "app",
       "collection_run": true,
       "mutation_and_property_metrics": {
-        "total_test_functions": 200,
-        "total_assertions": 510,
-        "assertions_per_test": 2.55,
+        "total_test_functions": 201,
+        "total_assertions": 520,
+        "assertions_per_test": 2.59,
         "assertion_free_test_count": 7,
         "property_fuzz_files": [
           "tests/properties.rs"
@@ -518,12 +613,12 @@
       "findings": [],
       "passes": [
         "PASS [GWI-SCI-01]: 0 un-hedged 'measured/telemetry' hardware claims in README/.tex/docs",
-        "PASS [GWI-SCI-02]: test suite non-empty (static count python=0, js=0, rust=200; pytest unavailable (no .venv, no uv))",
+        "PASS [GWI-SCI-02]: test suite non-empty (static count python=0, js=0, rust=201; pytest unavailable (no .venv, no uv))",
         "PASS [GWI-SCI-03]: `scripts/quality_gate.sh` executes a test runner",
         "PASS [GWI-SCI-04]: 0 unmarked model-attributed seed/fixture files (0 scanned)",
         "PASS [GWI-SCI-05A]: 0 interpolated inline event handlers across 6 shipped file(s)",
         "PASS [GWI-SCI-05B]: no signature verification against caller-supplied keys without a registry",
-        "PASS [GWI-SCI-06]: 510 assertions across 200 test(s) (2.55 assertions/test, 1 property-fuzz file(s))"
+        "PASS [GWI-SCI-06]: 520 assertions across 201 test(s) (2.59 assertions/test, 1 property-fuzz file(s))"
       ],
       "blockers": [],
       "warnings": [],
@@ -532,7 +627,7 @@
   },
   "blockers": [],
   "notes": [
-    "Source scan covered 82 file(s) (empty-scan guard GWI-APP-E01 satisfied).",
+    "Source scan covered 84 file(s) (empty-scan guard GWI-APP-E01 satisfied).",
     "Master Feature Catalog parity verified: 11/11 catalog IDs referenced in tests.",
     "Law L7 (Simplicity Favors Regularity / \u0397 \u0391\u03c0\u03bb\u03cc\u03c4\u03b7\u03c4\u03b1 \u0395\u03c5\u03bd\u03bf\u03b5\u03af \u03c4\u03b7\u03bd \u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03cc\u03c4\u03b7\u03c4\u03b1) verified: font_sizes=4, radii=3, grids=2 (R_kanon=1.0).",
     "Verified 0 runtime console/page/HTTP/secret errors in evidence/playwright/report.json."

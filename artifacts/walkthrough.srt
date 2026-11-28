@@ -1,0 +1,29 @@
+1
+00:00:00,000 --> 00:00:05,000
+Chamber 6 · Kerr black hole
+spin a* 0.30 -> 0.95
+
+2
+00:00:05,000 --> 00:00:10,000
+Prograde ISCO disk shrinks,
+ergoregion opens: frame-dragging bands
+
+3
+00:00:10,000 --> 00:00:15,000
+Browser: Rust -> wasm32 + WebGPU
+running the engine's PortalExplorer
+
+4
+00:00:15,000 --> 00:00:22,500
+Walking the 4-chart portal loop
+E3 -> H3 -> S3 -> Escher -> E3
+
+5
+00:00:22,500 --> 00:00:27,200
+Scene 2: hyperbolic H3 {4,3,5}
+honeycomb lattice
+
+6
+00:00:27,200 --> 00:00:32,960
+Scene 5: Klein bottle K3
+and 3-torus labyrinth
