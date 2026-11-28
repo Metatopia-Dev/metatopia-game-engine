@@ -244,6 +244,8 @@ cargo run --release --example gpu_to_silicon_photonics_sim
 ```
 
 ### Browser Build — WebAssembly + WebGPU Portal Explorer (`web/portal`)
+**Live: [metatopia.gr/engine/](https://metatopia.gr/engine/)** (served by `sovereign-monetization` straight from this repo's `web/portal` checkout).
+
 The engine's own Rust portal code (`portal_explorer::PortalExplorer`: 4-chart manifold, zero-seam `Manifold::check_portal_crossing`) compiled to `wasm32-unknown-unknown`, driving the unchanged `shaders/hyperbolic_portal_benchmark.wgsl` ray-marcher through WebGPU. The native `hyperbolic_portal_benchmark` example uses the same module.
 
 ```bash
