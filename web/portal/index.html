@@ -30,6 +30,8 @@
   #bottom { bottom: 12px; color: var(--text-secondary); font-size: 12px; height: auto; min-height: 44px; padding: 8px 14px; flex-wrap: wrap; row-gap: 4px; }
   #bottom span { white-space: nowrap; }
   #top strong { color: var(--cyan-glow); font-weight: 600; }
+  #src { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; color: var(--cyan-glow); text-decoration: none; font-size: 12px; flex-shrink: 0; }
+  #src:hover, #src:focus-visible { text-decoration: underline; }
   #hud { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #status { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 14px; color: var(--text-secondary); }
   #status:empty { display: none; }
@@ -38,7 +40,7 @@
 </head>
 <body>
 <canvas id="portal-canvas" role="img" aria-label="Real-time ray-marched view through a loop of non-Euclidean portals"></canvas>
-<div class="bar" id="top"><strong>Metatopia</strong><span id="hud">Loading…</span></div>
+<div class="bar" id="top"><strong>Metatopia</strong><span id="hud">Loading…</span><a id="src" href="https://github.com/Metatopia-Dev/metatopia-game-engine" rel="noopener">Source</a></div>
 <div class="bar" id="bottom">
   <span>Click to look</span>
   <span><kbd>WASD</kbd> move</span>

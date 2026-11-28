@@ -1,7 +1,7 @@
 {
   "tool": "playwright 1.65.1",
   "browser": "chromium 159.0.8154.6",
-  "recordedAt": "2026-11-28T08:01:33.296Z",
+  "recordedAt": "2026-11-28T08:33:44.681Z",
   "pages": [
     {
       "page": "web-portal",
@@ -11,7 +11,10 @@
       "hud": "Impossible Non-Euclidean Corridor & 4-Chart Loop · chart E³ Euclidean · κ -0.85 · crossings 0 · 60 fps",
       "ux": {
         "horizontalOverflowPx": 0,
-        "minTap": null,
+        "minTap": {
+          "id": "src",
+          "px": 44
+        },
         "headerRows": null,
         "hudOcclusionRatio": 0.10674444039372949
       }
@@ -24,7 +27,10 @@
       "hud": "Impossible Non-Euclidean Corridor & 4-Chart Loop · chart E³ Euclidean · κ -0.85 · crossings 0 · 60 fps",
       "ux": {
         "horizontalOverflowPx": 0,
-        "minTap": null,
+        "minTap": {
+          "id": "src",
+          "px": 44
+        },
         "headerRows": null,
         "hudOcclusionRatio": 0.083251953125
       }
@@ -37,7 +43,10 @@
       "hud": "Impossible Non-Euclidean Corridor & 4-Chart Loop · chart E³ Euclidean · κ -0.85 · crossings 0 · 60 fps",
       "ux": {
         "horizontalOverflowPx": 0,
-        "minTap": null,
+        "minTap": {
+          "id": "src",
+          "px": 44
+        },
         "headerRows": null,
         "hudOcclusionRatio": 0.09614814814814815
       }
