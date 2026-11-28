@@ -8,9 +8,21 @@ stages:
 
 rust_quality_gate:
   stage: verify
-  script:
+  # Runs on the capped `rust` runner (scaleway: 3 CPU / 6 GB, unprivileged, limit 1)
+  tags: [rust]
+  variables:
+    CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  cache:
+    key:
+      files: [Cargo.lock]
+    paths: [.cargo/registry/, .cargo/git/, target/]
+  before_script:
+    # Native crates link system libraries on Linux: rodio/cpal -> ALSA, gilrs -> udev
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends pkg-config libasound2-dev libudev-dev
     - rustup component add rustfmt clippy
     - rustup target add wasm32-unknown-unknown
+  script:
     - cargo fmt --all --check
     - cargo clippy --lib --bin metatopia --tests -- -D warnings
     - cargo test --lib --tests
