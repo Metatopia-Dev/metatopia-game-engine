@@ -45,6 +45,7 @@ A game engine written in Rust that treats space as a manifold, enabling seamless
 - **Audio Engine**: Fire-and-forget SFX, looping music, preloading, volume control
 - **Mouse + Crosshair**: Raw mouse delta, aim direction, built-in crosshair overlay
 - **Mesh Builders**: Cube, sphere, and floor primitives with PBR vertex format
+- **Headless Capture**: Every quickstart game accepts `--capture <dir> [--frames N] [--fps F] [--size WxH]` to render deterministic fixed-timestep PNG frames offscreen (no window)
 
 ### Scoring & HUD
 - **ScoreTracker**: Combo multiplier with decay timer, high score tracking
@@ -210,33 +211,49 @@ cargo run --release --example hyperbolic_portal_benchmark -- --record hyperbolic
 
 ---
 
-### 10. CHRONO-PORTAL: 5-Chamber Non-Euclidean Puzzle & Relativistic FPS (`non_euclidean_puzzle_fps`)
-Playable 5-chamber non-Euclidean puzzle and combat game (*Antichamber × Portal*) combining Riemannian portal mechanics, Klein Bottle chirality locks, 4D Lorentzian General Relativity, and authoritative cross-portal combat:
+### 10. CHRONO-PORTAL: 6-Chamber Non-Euclidean Puzzle & Relativistic FPS (`non_euclidean_puzzle_fps`)
+Playable 6-chamber non-Euclidean puzzle and combat game (*Antichamber × Portal*) combining Riemannian portal mechanics, Klein Bottle chirality locks, 4D Lorentzian General Relativity, and authoritative cross-portal combat:
 
 - **Chamber 1 — Geodesic Laser Routing**: Route laser beams through portals (`ManifoldRaycaster::cast_geodesic_ray`) from Chart 0 into Chart 1 to unlock the receptor
 - **Chamber 2 — Scale-Changing Non-Euclidean Portals**: Traverse non-isometric $2.0\times$ scale-transforming portals
 - **Chamber 3 — Non-Orientable Klein Bottle ($\mathbb{K}^3$) Chirality Lock**: Invert player handedness (`chirality = -1`) across the orientation-reversing $Z$-boundary
 - **Chamber 4 — Schwarzschild Black Hole & Morris-Thorne Traversable Wormhole**: Navigate gravitational lensing ($r_{\text{ph}} = 1.5 r_s$, ISCO $= 3 r_s$, Doppler $\delta^4$ accretion disk) and traverse a zero-tidal-force Morris-Thorne wormhole throat ($l > 0 \to l < 0$)
 - **Chamber 5 — Cross-Portal Sentinel Boss Arena**: Defeat the Sentinel Boss in the destination chart using authoritative cross-portal geodesic raycasts (`NetServer::resolve_cross_portal_shot`)
+- **Chamber 6 — Kerr Ergosphere & Penrose Process**: Spin up a rotating Kerr black hole (`KerrBlackHole`) until its equatorial ergoregion is at least $0.5M$ thick ($a_* \ge \sqrt{3}/2$) and frame dragging sweeps the probe prograde; renders the oblate static limit as frame-dragging bands and a beamed, Kerr-redshifted prograde-ISCO disk (BPT ISCO, single-split Penrose bound $\tfrac12(\sqrt{2M/r_+}-1)$)
 
 ```bash
 # Interactive WGPU Mode
 cargo run --release --example non_euclidean_puzzle_fps
 
-# Headless Automated 5-Chamber Playthrough Verification
+# Headless Automated 6-Chamber Playthrough Verification
 cargo run --release --example non_euclidean_puzzle_fps -- --verify
+
+# Start in the Kerr chamber with an automatic spin ramp, rendered offscreen to PNG frames
+cargo run --release --example non_euclidean_puzzle_fps -- --chamber 6 --demo --capture frames --frames 420
 ```
 
-**Controls**: WASD + Mouse Look · 1–5 Select Chamber · Q/E Rotate Laser Emitter · Left Click / Space Fire Cross-Portal Geodesic Beam
+**Controls**: WASD + Mouse Look · 1–6 Select Chamber · Q/E Rotate Laser Emitter · R/F Raise/Lower Kerr Spin (Chamber 6) · Left Click / Space Fire Cross-Portal Geodesic Beam
 
 ---
 
-### 11. GPU-to-Silicon Photonics Optical Interconnect Simulator (`photonics_sim`)
+### 11. GPU-to-Silicon Photonics Optical Interconnect Simulator (`gpu_to_silicon_photonics_sim`)
 Interactive 3D simulator for WDM microring resonators, Mach-Zehnder interferometers (MZI), waveguide propagation loss, thermal tuning, and eye-diagram BER analysis.
 
 ```bash
-cargo run --release --example photonics_sim
+cargo run --release --example gpu_to_silicon_photonics_sim
 ```
+
+### Browser Build — WebAssembly + WebGPU Portal Explorer (`web/portal`)
+The engine's own Rust portal code (`portal_explorer::PortalExplorer`: 4-chart manifold, zero-seam `Manifold::check_portal_crossing`) compiled to `wasm32-unknown-unknown`, driving the unchanged `shaders/hyperbolic_portal_benchmark.wgsl` ray-marcher through WebGPU. The native `hyperbolic_portal_benchmark` example uses the same module.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.100   # must match wasm-bindgen in Cargo.lock
+./web/portal/build.sh                              # -> web/portal/pkg/
+python3 -m http.server -d web/portal 8080          # open http://localhost:8080
+```
+
+**Controls**: Click to look · WASD move · Space/Shift up/down · 1–5 scenes · `[` / `]` curvature. Needs a WebGPU browser (Chrome/Edge 113+, Safari 26+). `index.html` carries a small shim that drops the `maxInterStageShaderComponents` limit wgpu 0.19 still sends (current browsers reject it); remove it after a wgpu upgrade.
 
 ---
 
@@ -271,11 +288,13 @@ cargo run --release --example my_first_game
 src/
 ├── lib.rs              # Prelude and module exports
 ├── core/mod.rs         # Engine, GameState, EngineConfig
-├── quickstart.rs       # Zero-boilerplate game launcher (GameApp trait)
+├── quickstart.rs       # Zero-boilerplate game launcher (GameApp trait) + headless --capture
+├── vertex.rs           # Portable GameVertex format (shared with the wasm32 core)
+├── portal_explorer.rs  # Platform-neutral 4-chart portal explorer (native benchmark + web/portal)
 ├── collision.rs        # AABB, Sphere, Ray, CollisionWorld
 ├── audio.rs            # Audio engine (SFX, music, preloading)
 ├── scoring/mod.rs      # ScoreTracker, combos, HudData
-├── relativity/mod.rs   # 4D Lorentzian Schwarzschild Black Hole & Morris-Thorne WormholeRK4 solver
+├── relativity/mod.rs   # Schwarzschild & Kerr black holes, Morris-Thorne wormhole RK4 solver
 ├── manifold/
 │   ├── mod.rs          # Manifold container & multi-chart topology
 │   ├── chart.rs        # Chart, ChartId, GeometryType
@@ -286,7 +305,7 @@ src/
 ├── net/                # Authoritative UDP server, cross-portal geodesic hit detection & portal-aware interpolation
 ├── scripting.rs        # Embedded Rhai scripting with Non-Euclidean curvature, Möbius & chirality bindings
 ├── wasm.rs             # WebAssembly / WebXR session & Multi-Target Showcase Hub manifest
-├── photonics/          # Silicon photonics WDM, microring, MZI & link budget engine
+├── photonics.rs        # Silicon photonics WDM, microring, MZI & link budget engine
 ├── graphics/
 │   ├── mod.rs          # Renderer
 │   ├── camera.rs       # Non-Euclidean camera
@@ -302,7 +321,7 @@ src/
 
 shaders/
 ├── hyperbolic_portal_benchmark.wgsl # 16-bounce Non-Euclidean portal & H3 {4,3,5} honeycomb ray marcher
-├── non_euclidean_puzzle.wgsl        # Chrono-Portal Riemannian curvature & Schwarzschild Doppler shader
+├── non_euclidean_puzzle.wgsl        # Chrono-Portal curvature, Schwarzschild/Kerr disks & ergosphere shader
 ├── template_game.wgsl  # Starter shader for quickstart games
 ├── non_euclidean.wgsl  # PBR + portal rooms + orbs + noise
 ├── pest_control.wgsl   # FPS environment + PBR + film grain
@@ -312,8 +331,8 @@ shaders/
 
 examples/
 ├── hyperbolic_portal_benchmark.rs # Non-Euclidean ray-marched portal benchmark & 128 BPM audiovisual synth
-├── non_euclidean_puzzle_fps.rs    # CHRONO-PORTAL: 5-Chamber Non-Euclidean Puzzle & Relativistic FPS
-├── photonics_sim.rs    # 3D GPU-to-silicon photonics optical interconnect simulator
+├── non_euclidean_puzzle_fps.rs    # CHRONO-PORTAL: 6-Chamber Non-Euclidean Puzzle & Relativistic FPS
+├── gpu_to_silicon_photonics_sim.rs # 3D GPU-to-silicon photonics optical interconnect simulator
 ├── metatopia_sandbox.rs # 7 next-gen engine subsystems showcase
 ├── metatopia_editor.rs # Metatopia Studio 2.0 3D editor with portal spawner & live Rhai scripting
 ├── cyber_arena_fps.rs  # Cyberpunk 3D arena FPS
@@ -325,6 +344,14 @@ examples/
 ├── vr_netflix_hyperbolic.rs  # Hyperbolic cinema
 ├── basic_graphics.rs   # Minimal WGPU demo
 └── simple_demo.rs      # Console manifold demo
+
+web/portal/                   # wasm32 + WebGPU build of the portal explorer (build.sh, index.html, src/lib.rs)
+
+tests/
+├── integration_tests.rs      # Public-API integration tests
+├── feature_catalog.rs        # One test per docs/FEATURE_CATALOG.md row (+ catalog/test sync check)
+├── properties.rs             # proptest invariants (portals, Kerr, periodic charts, physics, photonics)
+└── shader_validation.rs      # naga parse + validate of every shaders/*.wgsl
 
 web_simulator/
 ├── hub.html                  # Unified WebGL2 Showcase Hub (Schwarzschild GR, Wormholes, Chrono-Portal)
@@ -349,10 +376,12 @@ web_simulator/
 | `serde` + `ron` | 1.0 / 0.8 | Configuration serialization |
 | `log` + `env_logger` | 0.4 / 0.11 | Logging |
 
+Desktop-only crates (`winit`, `egui*`, `rodio`, `rhai`, `gilrs`, `pollster`, `rand`, `env_logger`) sit behind the default `native` feature. `default-features = false` gives the portable core that builds for `wasm32-unknown-unknown` (used by `web/portal`).
+
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Rust 1.75 or later
+- Rust 1.88 or later (edition 2024 with let-chains)
 - GPU with Vulkan, Metal, or DX12 support
 
 ### Build & Run
@@ -371,6 +400,18 @@ cargo run --release --example my_first_game
 # Or run the non-Euclidean demo
 cargo run --release --example basic_game
 ```
+
+## ✅ Testing & Quality Gate
+
+```bash
+./scripts/quality_gate.sh            # fmt, strict clippy, tests, examples, portable core, wasm32 (6 stages)
+cargo test                           # 204 tests: 131 lib, 5 bin, 43 integration, 12 feature-catalog,
+                                     #            6 property (proptest), 1 shader validation, 6 doc
+cargo test -p metatopia_web_portal   # 3 web-crate tests
+./scripts/capture_web_evidence.sh    # Playwright: 4 pages x 3 viewports -> evidence/playwright/report.json
+```
+
+Features and the test that verifies each are listed in [`docs/FEATURE_CATALOG.md`](docs/FEATURE_CATALOG.md).
 
 ## 📖 Usage
 
@@ -540,13 +581,15 @@ This project is licensed under the MIT License — see the LICENSE file for deta
 - [x] Audio engine integration in quickstart
 - [x] Scoring system with combo mechanics
 - [x] Mouse delta tracking + FPS crosshair
-- [x] 110+ automated unit tests
+- [x] 200+ automated tests (unit, integration, property-based, shader validation, feature catalog)
 - [x] Torus ($\mathbb{T}^3$) and Non-Orientable Klein Bottle ($\mathbb{K}^3$) manifolds with chirality inversion
 - [x] Exact 3D Poincaré Ball gyrometric geodesics & RK4 Christoffel ODE integration
 - [x] 3D Geodesic Particle Swarm (`GeodesicParticleSwarm`) + volumetric GPU particle trails
 - [x] Standalone zero-install WebGL2 + WebAudio browser visualizer (`web_simulator/non_euclidean_portal.html` & `web_simulator/hub.html`)
 - [x] 4D Lorentzian General Relativity: Schwarzschild Black Holes ($r_{\text{ph}} = 1.5 r_s$, Doppler $\delta^4$) & Morris-Thorne Traversable Wormholes (`src/relativity/mod.rs`)
-- [x] Playable 5-Chamber Non-Euclidean Puzzle & Relativistic FPS Game (`examples/non_euclidean_puzzle_fps.rs`)
+- [x] Playable 6-Chamber Non-Euclidean Puzzle & Relativistic FPS Game (`examples/non_euclidean_puzzle_fps.rs`)
+- [x] Rotating Kerr black holes: horizons, ergosphere, BPT ISCO, frame dragging (`KerrBlackHole`)
+- [x] WebAssembly + WebGPU browser build running the engine's portal code (`web/portal`)
 - [x] Networked multiplayer support with cross-portal geodesic hit detection & portal-aware snapshot interpolation (`src/net/`)
 - [x] Visual & Rhai scripting for Non-Euclidean portal creation, curvature $\kappa$, and chirality (`src/scripting.rs` & `examples/metatopia_editor.rs`)
 
