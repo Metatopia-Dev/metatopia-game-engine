@@ -79,6 +79,8 @@ instant = { version = "0.1", features = ["wasm-bindgen"] }
 [dev-dependencies]
 # WGSL front-end + validator (same version wgpu 0.19 uses) for shader validation tests
 naga = { version = "0.19", features = ["wgsl-in"] }
+# Property-based tests (tests/properties.rs)
+proptest = "1"
 
 [[example]]
 name = "basic_game"

@@ -1,0 +1,200 @@
+{
+  "tool": "playwright 1.65.1",
+  "browser": "chromium 159.0.8154.6",
+  "recordedAt": "2026-11-28T07:48:24.438Z",
+  "pages": [
+    {
+      "page": "web-portal",
+      "url": "/web/portal/index.html",
+      "viewport": "390x844",
+      "screenshot": "evidence/playwright/web-portal-390.png",
+      "hud": "Impossible Non-Euclidean Corridor & 4-Chart Loop · chart E³ Euclidean · κ -0.85 · crossings 0 · 60 fps",
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": null,
+        "headerRows": null,
+        "hudOcclusionRatio": 0.10674444039372949
+      }
+    },
+    {
+      "page": "web-portal",
+      "url": "/web/portal/index.html",
+      "viewport": "768x1024",
+      "screenshot": "evidence/playwright/web-portal-768.png",
+      "hud": "Impossible Non-Euclidean Corridor & 4-Chart Loop · chart E³ Euclidean · κ -0.85 · crossings 0 · 60 fps",
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": null,
+        "headerRows": null,
+        "hudOcclusionRatio": 0.083251953125
+      }
+    },
+    {
+      "page": "web-portal",
+      "url": "/web/portal/index.html",
+      "viewport": "1440x900",
+      "screenshot": "evidence/playwright/web-portal-1440.png",
+      "hud": "Impossible Non-Euclidean Corridor & 4-Chart Loop · chart E³ Euclidean · κ -0.85 · crossings 0 · 60 fps",
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": null,
+        "headerRows": null,
+        "hudOcclusionRatio": 0.09614814814814815
+      }
+    },
+    {
+      "page": "photonics-sim",
+      "url": "/web_simulator/index.html",
+      "viewport": "390x844",
+      "screenshot": "evidence/playwright/photonics-sim-390.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "btn-mode-gpu",
+          "px": 44
+        },
+        "headerRows": 1,
+        "hudOcclusionRatio": 0
+      }
+    },
+    {
+      "page": "photonics-sim",
+      "url": "/web_simulator/index.html",
+      "viewport": "768x1024",
+      "screenshot": "evidence/playwright/photonics-sim-768.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "btn-mode-gpu",
+          "px": 44
+        },
+        "headerRows": 1,
+        "hudOcclusionRatio": 0
+      }
+    },
+    {
+      "page": "photonics-sim",
+      "url": "/web_simulator/index.html",
+      "viewport": "1440x900",
+      "screenshot": "evidence/playwright/photonics-sim-1440.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "btn-mode-gpu",
+          "px": 44
+        },
+        "headerRows": 1,
+        "hudOcclusionRatio": 0
+      }
+    },
+    {
+      "page": "showcase-hub",
+      "url": "/web_simulator/hub.html",
+      "viewport": "390x844",
+      "screenshot": "evidence/playwright/showcase-hub-390.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "tab-bh",
+          "px": 44
+        },
+        "headerRows": null,
+        "hudOcclusionRatio": 0.22042775549884555
+      }
+    },
+    {
+      "page": "showcase-hub",
+      "url": "/web_simulator/hub.html",
+      "viewport": "768x1024",
+      "screenshot": "evidence/playwright/showcase-hub-768.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "tab-bh",
+          "px": 44
+        },
+        "headerRows": null,
+        "hudOcclusionRatio": 0.21610514322916666
+      }
+    },
+    {
+      "page": "showcase-hub",
+      "url": "/web_simulator/hub.html",
+      "viewport": "1440x900",
+      "screenshot": "evidence/playwright/showcase-hub-1440.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "tab-bh",
+          "px": 44
+        },
+        "headerRows": null,
+        "hudOcclusionRatio": 0.20666396604938272
+      }
+    },
+    {
+      "page": "portal-webgl2",
+      "url": "/web_simulator/non_euclidean_portal.html",
+      "viewport": "390x844",
+      "screenshot": "evidence/playwright/portal-webgl2-390.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "btn-s0",
+          "px": 44
+        },
+        "headerRows": null,
+        "hudOcclusionRatio": 0.2170190788674201
+      }
+    },
+    {
+      "page": "portal-webgl2",
+      "url": "/web_simulator/non_euclidean_portal.html",
+      "viewport": "768x1024",
+      "screenshot": "evidence/playwright/portal-webgl2-768.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "btn-s0",
+          "px": 44
+        },
+        "headerRows": null,
+        "hudOcclusionRatio": 0.24383544921875
+      }
+    },
+    {
+      "page": "portal-webgl2",
+      "url": "/web_simulator/non_euclidean_portal.html",
+      "viewport": "1440x900",
+      "screenshot": "evidence/playwright/portal-webgl2-1440.png",
+      "hud": null,
+      "ux": {
+        "horizontalOverflowPx": 0,
+        "minTap": {
+          "id": "btn-s0",
+          "px": 44
+        },
+        "headerRows": null,
+        "hudOcclusionRatio": 0.12759066358024693
+      }
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "httpErrors": [],
+  "failedRequests": [],
+  "secretLeaks": 0,
+  "horizontalOverflowPx": 0,
+  "minTapTargetPx": 44,
+  "headerRows": 1,
+  "hudOcclusionRatio": 0.2438,
+  "zeroViolations": true
+}

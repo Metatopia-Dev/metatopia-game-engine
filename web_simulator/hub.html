@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="dark">
 <title>METATOPIA SHOWCASE HUB — General Relativity, Wormholes & Non-Euclidean Portals</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -18,14 +19,15 @@
     background: rgba(6, 10, 18, 0.84);
     border: 1px solid rgba(0, 242, 254, 0.35);
     backdrop-filter: blur(12px);
-    border-radius: 10px; padding: 10px 16px; z-index: 20;
+    border-radius: 12px; padding: 10px 16px; z-index: 20;
   }
   .brand { font-size: 14px; font-weight: 800; color: #00f2fe; letter-spacing: 1px; }
   .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
   .btn {
+    min-height: 44px; display: inline-flex; align-items: center;
     padding: 7px 12px; font-size: 11px; font-family: inherit; font-weight: 700;
     color: #c8e6ff; background: rgba(0, 242, 254, 0.08);
-    border: 1px solid rgba(0, 242, 254, 0.3); border-radius: 6px;
+    border: 1px solid rgba(0, 242, 254, 0.3); border-radius: 8px;
     cursor: pointer; text-decoration: none; transition: 0.15s;
   }
   .btn:hover, .btn.active {
@@ -37,24 +39,37 @@
     background: rgba(6, 10, 18, 0.84);
     border: 1px solid rgba(255, 0, 127, 0.38);
     backdrop-filter: blur(12px);
-    border-radius: 10px; padding: 14px 16px; z-index: 20;
+    border-radius: 12px; padding: 14px 16px; z-index: 20;
   }
-  .hud-card h2 { font-size: 13px; color: #ff55b8; margin-bottom: 6px; }
+  .hud-card h2 { font-size: 12px; color: #ff55b8; margin-bottom: 6px; }
   .hud-card p { font-size: 11px; color: #9ab8d4; line-height: 1.45; margin-bottom: 8px; }
   .control-row {
     display: flex; align-items: center; justify-content: space-between;
     font-size: 11px; margin-top: 6px;
   }
-  .control-row input[type=range] { width: 190px; accent-color: #00f2fe; }
+  .control-row input[type=range] { width: 190px; height: 44px; accent-color: #00f2fe; }
   .telemetry {
     margin-top: 10px; padding-top: 8px;
     border-top: 1px solid rgba(255,255,255,0.1);
     font-size: 11px; color: #7ef9ff;
   }
+  /* Narrow screens: one scrolling tab strip and a compact card keep the 3D view uncovered */
+  @media (max-width: 900px) {
+    .top-nav { top: 8px; left: 8px; right: 8px; padding: 6px 8px; gap: 8px; }
+    .brand { display: none; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; }
+    .btn { white-space: nowrap; }
+    .hud-card { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 10px 12px; }
+    .hud-card p { display: none; }
+    .control-row input[type=range] { width: 50%; }
+  }
+  @media (max-width: 640px) {
+    .hud-card .telemetry { display: none; }
+  }
 </style>
 </head>
 <body>
-<canvas id="glcanvas"></canvas>
+<canvas id="glcanvas" role="img" aria-label="Interactive relativity and portal showcase"></canvas>
 
 <div class="top-nav">
   <div class="brand">METATOPIA ENGINE // UNIFIED WEB SHOWCASE HUB</div>

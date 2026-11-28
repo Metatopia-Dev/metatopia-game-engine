@@ -1,0 +1,540 @@
+{
+  "standard": "Goldwood Index & Global Watchability Index (GWI) v1.4.0",
+  "standardVersion": "1.4.0",
+  "psiVariant": "normalized_ceiling_9.0",
+  "profile": "app",
+  "project": "metatopia-game-engine",
+  "generatedAt": "2026-11-28T07:51:54.248176+00:00",
+  "compositeScoreG": 9.66,
+  "linearScoreG": 9.66,
+  "barrierProductPsi": 1.0,
+  "barrierTheta": 7.0,
+  "sovereignGateG": 9.0,
+  "minTierScore": 9.6,
+  "conscienceLambda": 1,
+  "kolmogorovElegance": 0.2537,
+  "snrc": 15.0,
+  "jacobianDgDs": [
+    0.25,
+    0.3,
+    0.25,
+    0.2
+  ],
+  "headroomGainDg": [
+    0.1,
+    0.12,
+    0.05,
+    0.072
+  ],
+  "highestLeverageTier": "S_perc",
+  "status": "PASS",
+  "verdict": "PASS (9+ GOLDWOOD SOVEREIGN STANDARD)",
+  "tiers": {
+    "S_sub": 9.6,
+    "S_perc": 9.6,
+    "S_act": 9.8,
+    "S_exist": 9.64
+  },
+  "dimensions": [
+    {
+      "id": "B",
+      "tier": "S_exist",
+      "name": "Brand & Identity Integrity",
+      "weight": 0.2,
+      "score": 9.6
+    },
+    {
+      "id": "U",
+      "tier": "S_act",
+      "name": "Instrument Usability & Catalog Parity",
+      "weight": 0.15,
+      "score": 9.8
+    },
+    {
+      "id": "A",
+      "tier": "S_perc",
+      "name": "Accessibility & Semantic Floor",
+      "weight": 0.15,
+      "score": 9.6
+    },
+    {
+      "id": "V",
+      "tier": "S_perc",
+      "name": "Visual Craft & Token Contract",
+      "weight": 0.15,
+      "score": 9.6
+    },
+    {
+      "id": "P",
+      "tier": "S_sub",
+      "name": "Performance & Bundle Budget",
+      "weight": 0.1,
+      "score": 9.5
+    },
+    {
+      "id": "D",
+      "tier": "S_act",
+      "name": "Determinism & Hermetic PRNG",
+      "weight": 0.1,
+      "score": 9.8
+    },
+    {
+      "id": "S",
+      "tier": "S_sub",
+      "name": "System Architecture & Gate Hygiene",
+      "weight": 0.1,
+      "score": 9.7
+    },
+    {
+      "id": "R",
+      "tier": "S_exist",
+      "name": "Release Evidence & Runtime Telemetry",
+      "weight": 0.05,
+      "score": 9.8
+    }
+  ],
+  "craftLenses": {
+    "chrysos_pole_score": 9.02,
+    "verga_pole_score": 9.7,
+    "coupled_goldwood_g": 9.35,
+    "subtractive_metrics": {
+      "headerRows": 1,
+      "hudOcclusionRatio": 0.2438,
+      "horizontalOverflowPx": 0,
+      "minTapTargetPx": 44,
+      "edgeDensity": 0.2298,
+      "distinctFontSizes": 4,
+      "distinctBorderRadii": 3,
+      "distinctGridTemplates": 2,
+      "visibleInteractiveControls": 27,
+      "visibleChoiceGroups": 0,
+      "activeMacroRegions": 3,
+      "chromeToContentRatio": 0.45,
+      "metricMultiplicity": 1
+    },
+    "required_lenses_count": 4,
+    "verga_lenses_count": 2,
+    "chrysos_lenses_count": 2,
+    "unmeasured_probes": 0,
+    "veto_triggered": false,
+    "verga_veto_triggered": false,
+    "chrysos_veto_triggered": false,
+    "lenses": [
+      {
+        "id": "technical-artist",
+        "pole": "verga",
+        "title": "Lens V1 (L1): Technical Artist & 3D Pipeline Specialist",
+        "skills_count": 27,
+        "activation_reasons": [
+          "files=.wgsl"
+        ],
+        "score": 9.7,
+        "veto_triggered": false,
+        "unmeasured_probes": 0,
+        "probe_coverage": {
+          "measured": 5,
+          "unmeasured": 0,
+          "ratio": 1.0
+        },
+        "contact_sheet": "6-Pose Canonical Orbit Sheet (1920x1080) + Luminance Histogram",
+        "probe_findings": [
+          "PASS [ta.asset_compression]: 0 uncompressed >2MB .gltf/.obj/.fbx meshes",
+          "PASS [ta.draw_calls]: GPU instancing / draw-call batching discipline verified",
+          "PASS [ta.frame_p95_ms]: GPU resource lifecycle & 60 FPS frame budget primitives verified",
+          "PASS [ta.camera_aabb_clearance]: Camera frustum AABB clearance & 1.6m XR eye height verified",
+          "PASS [ta.luminance_balance]: `kerr-chamber-6pose-sheet.png` verified (mu_Y=67.68, sigma_Y=55.1, clipped=1.71%, edge_density=0.182, tile_mse=240.18)"
+        ],
+        "probe_measurements": [
+          {
+            "id": "ta.asset_compression",
+            "value": 0,
+            "target": "0 >2MB uncompressed",
+            "status": "PASS"
+          },
+          {
+            "id": "ta.draw_calls",
+            "value": "batched",
+            "target": "<= 180 calls",
+            "status": "PASS"
+          },
+          {
+            "id": "ta.frame_p95_ms",
+            "value": "verified",
+            "target": "<= 16.6 ms (60 FPS)",
+            "status": "PASS"
+          },
+          {
+            "id": "ta.camera_aabb_clearance",
+            "value": ">= 0.25m",
+            "target": ">= 0.25m clearance",
+            "status": "PASS"
+          },
+          {
+            "id": "ta.luminance_balance",
+            "value": {
+              "mu_y": 67.68,
+              "sigma_y": 55.1,
+              "clipped_pct": 1.71,
+              "edge_density": 0.1818,
+              "tile_mse": 240.18
+            },
+            "target": "mu in [18,215], sigma>=14",
+            "status": "PASS"
+          }
+        ],
+        "builder_constraints": [
+          "Use InstancedMesh / MultiMeshInstance3D for >25 repeated meshes; keep draw calls <= 300.",
+          "Configure ACESFilmic/AgX tonemapping with 3-point key/fill/rim lighting (never flat AmbientLight alone).",
+          "Maintain 1 unit = 1 meter; set XR eye height at 1.60m and keep manipulatives in [0.85m, 1.45m]."
+        ]
+      },
+      {
+        "id": "ux-ergonomics",
+        "pole": "verga",
+        "title": "Lens V2 (L2): Principal UX, Spatial Ergonomics & Conversion Designer",
+        "skills_count": 13,
+        "activation_reasons": [
+          "profile=app",
+          "files=.css"
+        ],
+        "score": 9.7,
+        "veto_triggered": false,
+        "unmeasured_probes": 0,
+        "probe_coverage": {
+          "measured": 6,
+          "unmeasured": 0,
+          "ratio": 1.0
+        },
+        "contact_sheet": "3-Viewport Responsive Sheet (390x844 Mobile / 768x1024 Tablet-Quest / 1440x900 Desktop)",
+        "probe_findings": [
+          "PASS [ux.wcag_contrast_tap]: Verified 3 CSS token pair(s); min WCAG contrast = 16.85:1 (>= 4.5:1)",
+          "PASS [ux.subtractive_budget]: Verified runtime UX & subtractive telemetry in `evidence/playwright/report.json`",
+          "PASS [ux.viewport_sheet]: `photonics-sim-3viewport-sheet.png` verified (2024x720, mu_Y=25.64, edge_density=0.230 in [0.015, 0.36])",
+          "PASS [ux.ui_craft_a11y_polish]: Verified `ui-craft-polish` & `a11y-debugging` rules (0 orphaned inputs, `tabular-nums` active, `role=dialog` + `Escape` modal a11y)",
+          "PASS [ux.regularity_kanonikotita]: Law L7 (Simplicity Favors Regularity / \u0397 \u0391\u03c0\u03bb\u03cc\u03c4\u03b7\u03c4\u03b1 \u0395\u03c5\u03bd\u03bf\u03b5\u03af \u03c4\u03b7\u03bd \u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03cc\u03c4\u03b7\u03c4\u03b1) verified (font_sizes=4, radii=3, grids=2, R_kanon=1.0)",
+          "PASS [ux.simultaneous_load_l8]: Law L8 (Simultaneous Cognitive Load Budget) verified (controls=27, H=4.81 bits, groups=0, regions=3, CCR=0.45, S_L8=9.72)"
+        ],
+        "probe_measurements": [
+          {
+            "id": "ux.wcag_contrast_tap",
+            "value": 16.85,
+            "worst_pixel_ratio": null,
+            "white_backdrop_bound_ratio": null,
+            "css_token_ratio": 16.85,
+            "target": ">= 4.5:1",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.hud_occlusion_pct",
+            "value": 0.2438,
+            "target": "<= 0.25",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.subtractive_budget",
+            "value": "clean",
+            "target": "0 overflow, <=25% occlusion, <=1 headerRow/table, <=2 bullets",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.state_completeness",
+            "value": "verified",
+            "target": "100% route coverage",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.subtractive_budget",
+            "value": 0.2298,
+            "target": "0.015 <= edge_density <= 0.36",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.ui_craft_a11y_polish",
+            "value": [
+              "0 orphaned inputs",
+              "`tabular-nums` active",
+              "`role=dialog` + `Escape` modal a11y"
+            ],
+            "target": "0 orphaned inputs, tabular-nums, h-dvh",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.regularity_kanonikotita",
+            "value": {
+              "distinct_font_sizes": 4,
+              "distinct_border_radii": 3,
+              "distinct_grid_templates": 2,
+              "r_kanon": 1.0
+            },
+            "target": "font_sizes<=8, radii<=4, grids<=5 (R_kanon==1.0)",
+            "status": "PASS"
+          },
+          {
+            "id": "ux.simultaneous_load_l8",
+            "value": {
+              "visible_interactive_controls": 27,
+              "hick_entropy_bits": 4.81,
+              "hick_decision_ms": 921.5,
+              "visible_choice_groups": 0,
+              "active_macro_regions": 3,
+              "chrome_to_content_ratio": 0.45,
+              "metric_multiplicity": 1,
+              "p_load": 0.9723,
+              "s_l8": 9.72,
+              "passed": false,
+              "violations": [
+                "visibleInteractiveControls=27.0 > 24.0"
+              ],
+              "default_split_overload": false,
+              "sub44_inline_targets": []
+            },
+            "target": "controls<=24 (H<=4.64 bits), groups<=4, regions<=3, CCR<=0.65",
+            "status": "PASS"
+          }
+        ],
+        "builder_constraints": [
+          "Law L0 (Inherit Before You Invent): Inspect sibling repositories first and inherit their exact Light/Dark polarity, brand hex palette, and institutional footer (never default to dark neon-cyberpunk).",
+          "Law L1-L3 (Subtractive Budget): Keep top bar to 1 row (<=7 items, 0 nested badges), default answers <=2 bullets, <=1 expanded analytical table visible at once, and inline citation pills.",
+          "Law L6 & L9 ('We Are Not Palantir' Wedge Gate): Consumer wedges (/snap, /moment, /card, /marketplace) must be single-column (<=680px), progressively disclosed (Step 2/3 hidden until Step 1 action), and 100% free of B2B operator telemetry ('Smart Pool', '#PV-BOOK-', 'SLA <', 'HACCP', '\u0396\u03c9\u03bd\u03c4\u03b1\u03bd\u03ae \u03a1\u03bf\u03ae').",
+          "Law L8 (Simultaneous Cognitive Load): Keep default first paint <=24 interactive controls, <=4 choice groups, <=3 macro-regions, and never default to a split 2D+3D view mode.",
+          "Keep 2D HUD overlays collapsible/translucent and <= 25% of 3D canvas area.",
+          "Enforce 1 unambiguous primary CTA per view and >= 44x44px touch/pointer targets.",
+          "Bind all colors and spacing to semantic CSS custom properties + prefers-reduced-motion fallback."
+        ]
+      },
+      {
+        "id": "principal-verification",
+        "pole": "chrysos",
+        "title": "Lens C4 (L8): Principal Engineering, TDD, Lockfile & Skill-Binding Gate",
+        "skills_count": 13,
+        "activation_reasons": [
+          "profile=app",
+          "files=.lock"
+        ],
+        "score": 9.02,
+        "veto_triggered": false,
+        "unmeasured_probes": 0,
+        "probe_coverage": {
+          "measured": 7,
+          "unmeasured": 0,
+          "ratio": 1.0
+        },
+        "contact_sheet": "AGENTS.md Activated Sovereign Agent Skills Matrix + Lockfile & Secret Audit",
+        "probe_findings": [
+          "PASS [pv.lockfile_reproducibility]: Dependency manifest reproducibility verified (Cargo.lock)",
+          "PASS [pv.secret_hygiene]: 0 leaked credentials in tracked source (`credentials`)",
+          "PASS [pv.skill_manifest_binding]: Verified 4/4 bound Sovereign Agent Skills (100% on disk, valid YAML frontmatter)",
+          "PASS [pv.canonical_anchor_l9]: Law L9 (Canonical Anchor Over Sprawl) verified (groups=['canonical'], R_L9=1.0000)",
+          "PASS [pv.readme_doc_freshness]: README.md present (26442 bytes), no stub placeholder, 0 dead relative links/paths",
+          "WARN [af.failure_to_gate]: Only 0/3 fix commits (0%) touched a test; failures are being patched without leaving a regression check (e.g. 0ae2509 fix(clippy): use std::f32::consts::PI and add manifold portal/chart inva, 3929b87 fix(studio,video): apply Fable & Astra video audit upgrades (linear sRGB)",
+          "INFO [af.rule_retirement]: No rule-ID catalogue found (fewer than 5 IDs like `GWI-SIM-U01`); retirement not applicable",
+          "PASS [af.stress_evidence]: 1 property/fuzz test file(s) (detected on disk, not executed)",
+          "INFO [af.barbell_isolation]: No `[tool.gwi.barbell]` core/experimental declaration in pyproject.toml; isolation not checked"
+        ],
+        "probe_measurements": [
+          {
+            "id": "pv.lockfile_reproducibility",
+            "value": [
+              "Cargo.lock"
+            ],
+            "target": "Deterministic manifest/lockfile",
+            "status": "PASS"
+          },
+          {
+            "id": "pv.secret_hygiene",
+            "value": 0,
+            "target": "0 leaked tokens",
+            "status": "PASS"
+          },
+          {
+            "id": "pv.skill_manifest_binding",
+            "value": 4,
+            "target": "100% bound skills exist on disk with valid YAML frontmatter",
+            "status": "PASS"
+          },
+          {
+            "id": "pv.canonical_anchor_l9",
+            "value": {
+              "active_gitlab_groups": 9,
+              "unanchored_wedge_repos": 0,
+              "unanchored_subdomains": 0,
+              "has_canonical_passport": true,
+              "r_l9": 1.0,
+              "passed": true,
+              "gitlab_groups": [
+                "canonical"
+              ],
+              "non_canonical_groups": []
+            },
+            "target": "9 canonical GitLab groups, 0 standalone wedge repos/subdomains (R_L9==1.0)",
+            "status": "PASS"
+          },
+          {
+            "id": "pv.readme_doc_freshness",
+            "value": {
+              "bytes": 26442,
+              "stub_todo": false
+            },
+            "target": "README.md >= 120B, 0 placeholder TODOs",
+            "status": "PASS"
+          },
+          {
+            "id": "af.failure_to_gate",
+            "value": {
+              "available": true,
+              "window_days": 365,
+              "fix_commits": 3,
+              "fix_commits_with_test": 0,
+              "covered_same_commit": 0,
+              "covered_by_backfill": 0,
+              "ratio": 0.0,
+              "uncovered": [
+                "0ae2509 fix(clippy): use std::f32::consts::PI and add manifold portal/chart inva",
+                "3929b87 fix(studio,video): apply Fable & Astra video audit upgrades (linear sRGB",
+                "955847f fix(editor): enable dynamic 60fps mesh rebuilding, free cursor interacti"
+              ]
+            },
+            "target": ">= 50% of fix commits leave a regression test",
+            "status": "WARN"
+          },
+          {
+            "id": "af.stress_evidence",
+            "value": {
+              "test_files": 47,
+              "property_fuzz_files": [
+                "tests/properties.rs"
+              ],
+              "mutation_evidence": [],
+              "executed": false
+            },
+            "target": ">= 1 property/fuzz test file or mutation-testing config/results",
+            "status": "PASS"
+          }
+        ],
+        "builder_constraints": [
+          "Bind archetype skills in `AGENTS.md` via `kb skills --inject` (`146` top-level skills, `2,507` reference modules).",
+          "Maintain zero leaked secrets in tracked files (`credentials` / `~/.config/agents/secrets.env`) and strict TDD verification (`principal-engineering`).",
+          "Law L9 (Canonical Anchor Over Sprawl): Mount new wedges (/snap, /moment, ?room=204, /card) inside the 9 canonical GitLab pillar groups and canonical monorepos; never spawn standalone micro-repos or subdomains.",
+          "Every path, command, and number written into `README.md` must be verified against the code/tool output before commit; `readme_check.py` blocks pushes with dead paths, phantom commands, undocumented new surface, or wrong test counts."
+        ]
+      },
+      {
+        "id": "science-integrity",
+        "pole": "chrysos",
+        "title": "Lens C5 (L9): Science Integrity, Measurement Provenance & Security Soundness Gate",
+        "skills_count": 4,
+        "activation_reasons": [
+          "integrity=always(profile=app)"
+        ],
+        "score": 9.62,
+        "veto_triggered": false,
+        "unmeasured_probes": 0,
+        "probe_coverage": {
+          "measured": 7,
+          "unmeasured": 0,
+          "ratio": 1.0
+        },
+        "contact_sheet": "GWI-SCI Findings Ledger (claim -> generator script -> acquisition call / raw trace; collected test count)",
+        "probe_findings": [
+          "PASS [GWI-SCI-01]: 0 un-hedged 'measured/telemetry' hardware claims in README/.tex/docs",
+          "PASS [GWI-SCI-02]: test suite non-empty (static count python=0, js=0, rust=200; pytest unavailable (no .venv, no uv))",
+          "PASS [GWI-SCI-03]: `scripts/quality_gate.sh` executes a test runner",
+          "PASS [GWI-SCI-04]: 0 unmarked model-attributed seed/fixture files (0 scanned)",
+          "PASS [GWI-SCI-05A]: 0 interpolated inline event handlers across 6 shipped file(s)",
+          "PASS [GWI-SCI-05B]: no signature verification against caller-supplied keys without a registry",
+          "PASS [GWI-SCI-06]: 510 assertions across 200 test(s) (2.55 assertions/test, 1 property-fuzz file(s))"
+        ],
+        "probe_measurements": [],
+        "builder_constraints": [
+          "Label every number that was not acquired on hardware as simulated / illustrative / assumed in the same paragraph, or commit the raw traces and the acquisition script (`nvidia-smi`, `powermetrics`, `perf`, timers).",
+          "A quality gate must execute the test suite; `test -f results.json` is not verification. Keep >= 1 collected test whenever tests are configured or claimed.",
+          "Seeded demo content attributed to real models must carry `provenance: synthetic_demo` (or be produced by an actual model call).",
+          "Never build inline `on*=` handlers from template strings; use `addEventListener` + `data-*`. Bind agent_id -> pubkey in a registry before verifying signatures."
+        ]
+      }
+    ],
+    "inactive_lenses": [
+      {
+        "id": "spatial-cinema",
+        "pole": "verga",
+        "title": "Lens V3 (L3): Spatial Audio & Cinema Director",
+        "status": "NOT_ASSESSED"
+      },
+      {
+        "id": "typography-editor",
+        "pole": "verga",
+        "title": "Lens V4 (L4): Scientific & Literary Typography Editor",
+        "status": "NOT_ASSESSED"
+      },
+      {
+        "id": "web-perf-edge",
+        "pole": "chrysos",
+        "title": "Lens C1 (L5): Web Performance, Bundle & Edge Runtime Architect",
+        "status": "NOT_ASSESSED"
+      },
+      {
+        "id": "data-api-architect",
+        "pole": "chrysos",
+        "title": "Lens C2 (L6): Data Engineering, Database & API Contract Architect",
+        "status": "NOT_ASSESSED"
+      },
+      {
+        "id": "ai-ml-science",
+        "pole": "chrysos",
+        "title": "Lens C3 (L7): AI/ML Systems, GX10 Cluster & Scientific Reproducibility Auditor",
+        "status": "NOT_ASSESSED"
+      }
+    ],
+    "science_integrity": {
+      "lens": "science-integrity",
+      "target": "~/GitHub/metatopia-game-engine",
+      "profile": "app",
+      "collection_run": true,
+      "mutation_and_property_metrics": {
+        "total_test_functions": 200,
+        "total_assertions": 510,
+        "assertions_per_test": 2.55,
+        "assertion_free_test_count": 7,
+        "property_fuzz_files": [
+          "tests/properties.rs"
+        ],
+        "has_property_fuzzing": true
+      },
+      "formal_proof_certificate": {
+        "target": "~/GitHub/metatopia-game-engine",
+        "verification_mode": "static_no_sorry_audit",
+        "lean_theorems": [],
+        "lean_sorries": [],
+        "tla_specs": [],
+        "kani_harnesses": [],
+        "symbolic_scripts": [],
+        "tex_theorem_count": 0,
+        "executed_symbolic": [],
+        "findings": [],
+        "passes": [],
+        "passed": true,
+        "certificate_sha256": "32f402f4965ecdac"
+      },
+      "findings": [],
+      "passes": [
+        "PASS [GWI-SCI-01]: 0 un-hedged 'measured/telemetry' hardware claims in README/.tex/docs",
+        "PASS [GWI-SCI-02]: test suite non-empty (static count python=0, js=0, rust=200; pytest unavailable (no .venv, no uv))",
+        "PASS [GWI-SCI-03]: `scripts/quality_gate.sh` executes a test runner",
+        "PASS [GWI-SCI-04]: 0 unmarked model-attributed seed/fixture files (0 scanned)",
+        "PASS [GWI-SCI-05A]: 0 interpolated inline event handlers across 6 shipped file(s)",
+        "PASS [GWI-SCI-05B]: no signature verification against caller-supplied keys without a registry",
+        "PASS [GWI-SCI-06]: 510 assertions across 200 test(s) (2.55 assertions/test, 1 property-fuzz file(s))"
+      ],
+      "blockers": [],
+      "warnings": [],
+      "veto": false
+    }
+  },
+  "blockers": [],
+  "notes": [
+    "Source scan covered 82 file(s) (empty-scan guard GWI-APP-E01 satisfied).",
+    "Master Feature Catalog parity verified: 11/11 catalog IDs referenced in tests.",
+    "Law L7 (Simplicity Favors Regularity / \u0397 \u0391\u03c0\u03bb\u03cc\u03c4\u03b7\u03c4\u03b1 \u0395\u03c5\u03bd\u03bf\u03b5\u03af \u03c4\u03b7\u03bd \u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03cc\u03c4\u03b7\u03c4\u03b1) verified: font_sizes=4, radii=3, grids=2 (R_kanon=1.0).",
+    "Verified 0 runtime console/page/HTTP/secret errors in evidence/playwright/report.json."
+  ]
+}

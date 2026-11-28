@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Metatopia Portal Explorer — Rust + WebGPU</title>
 <style>
   /* Palette inherited from web_simulator/style.css */
   :root {
+    color-scheme: dark;
     --bg-dark: #07090e;
     --bg-panel: rgba(13, 17, 26, 0.88);
     --border-subtle: rgba(255, 255, 255, 0.08);
@@ -20,26 +22,31 @@
   html, body { height: 100%; background: var(--bg-dark); color: var(--text-primary); font-family: var(--font-main); overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
   .bar {
-    position: fixed; left: 12px; right: 12px; height: 40px; display: flex; align-items: center; gap: 16px;
+    position: fixed; left: 12px; right: 12px; height: 44px; display: flex; align-items: center; gap: 16px;
     padding: 0 14px; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: 8px;
-    font-size: 13px; backdrop-filter: blur(6px);
+    font-size: 12px; backdrop-filter: blur(6px);
   }
   #top { top: 12px; }
-  #bottom { bottom: 12px; color: var(--text-secondary); font-size: 12px; }
+  #bottom { bottom: 12px; color: var(--text-secondary); font-size: 12px; height: auto; min-height: 44px; padding: 8px 14px; flex-wrap: wrap; row-gap: 4px; }
+  #bottom span { white-space: nowrap; }
   #top strong { color: var(--cyan-glow); font-weight: 600; }
   #hud { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #status { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 15px; color: var(--text-secondary); }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; font-size: 14px; color: var(--text-secondary); }
   #status:empty { display: none; }
   kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--border-subtle); border-radius: 4px; }
 </style>
 </head>
 <body>
-<canvas id="portal-canvas"></canvas>
+<canvas id="portal-canvas" role="img" aria-label="Real-time ray-marched view through a loop of non-Euclidean portals"></canvas>
 <div class="bar" id="top"><strong>Metatopia</strong><span id="hud">Loading…</span></div>
 <div class="bar" id="bottom">
-  Click to look · <kbd>WASD</kbd> move · <kbd>Space</kbd>/<kbd>Shift</kbd> up/down · <kbd>1</kbd>–<kbd>5</kbd> scenes · <kbd>[</kbd>/<kbd>]</kbd> curvature
+  <span>Click to look</span>
+  <span><kbd>WASD</kbd> move</span>
+  <span><kbd>Space</kbd> <kbd>Shift</kbd> up/down</span>
+  <span><kbd>1</kbd>–<kbd>5</kbd> scenes</span>
+  <span><kbd>[</kbd> <kbd>]</kbd> curvature</span>
 </div>
-<div id="status">Loading WebAssembly…</div>
+<div id="status" role="status" aria-live="polite">Loading WebAssembly…</div>
 <script type="module">
   import init from "./pkg/metatopia_web_portal.js";
   // wgpu 0.19 always sends `maxInterStageShaderComponents`, a limit current browsers have

@@ -8,6 +8,20 @@ const SILICON_GROUP_INDEX = 3.96;
 const SILICON_THERMO_OPTIC_COEFF = 1.86e-4; // K^-1
 const CENTER_WAVELENGTH_NM = 1550.0;
 
+// Seeded PRNG (mulberry32): the photon stream and scatter bursts replay identically on every
+// load, so screenshots, recordings and regressions are reproducible.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(0x4d455441); // "META"
+
 // Simulation State
 const simState = {
   mode: 1, // 0: Electronic GPU, 1: CPO Hybrid, 2: Photonic AI Core
@@ -278,9 +292,9 @@ let lastMouseY = 0;
 const particles = [];
 for (let i = 0; i < 90; i++) {
   particles.push({
-    progress: Math.random(),
-    lane: Math.floor(Math.random() * 4),
-    speed: 0.008 + Math.random() * 0.008,
+    progress: rng(),
+    lane: Math.floor(rng() * 4),
+    speed: 0.008 + rng() * 0.008,
     color: ['#00e5ff', '#bd34fe', '#05ffa1', '#ffb703'][i % 4],
   });
 }
@@ -597,9 +611,9 @@ function render3D() {
       const isDetuned = metrics.resonanceTransmissionFactor < 0.4;
       if (isDetuned && p.progress > 0.4 && p.progress < 0.7) {
         // Red photon scatter burst
-        px = -50 + (p.progress * 80) + (Math.random() - 0.5) * 20;
-        pz = -35 + (Math.random() - 0.5) * 20;
-        py = 14 + (Math.random() - 0.5) * 12;
+        px = -50 + (p.progress * 80) + (rng() - 0.5) * 20;
+        pz = -35 + (rng() - 0.5) * 20;
+        py = 14 + (rng() - 0.5) * 12;
 
         const pt = project3D(px, py, pz, cx, cy);
         ctx.fillStyle = '#ff2a6d';

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-dark: #07090e;
   --bg-panel: rgba(13, 17, 26, 0.88);
   --border-subtle: rgba(255, 255, 255, 0.08);
@@ -83,14 +84,15 @@ header {
   display: flex;
   background: rgba(22, 27, 34, 0.8);
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--border-subtle);
   gap: 6px;
 }
 
 .mode-btn {
+  min-height: 44px;
   padding: 8px 18px;
-  border-radius: 7px;
+  border-radius: 8px;
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
@@ -137,6 +139,7 @@ header {
 }
 
 .demo-btn {
+  min-height: 44px;
   padding: 8px 16px;
   border-radius: 8px;
   background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(189, 52, 254, 0.2));
@@ -213,7 +216,7 @@ header {
 .control-label {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -229,19 +232,29 @@ header {
   gap: 10px;
 }
 
+/* 44px hit area; the visible track stays 4px (drawn by the pseudo-elements below) */
 input[type="range"] {
   flex: 1;
   accent-color: var(--cyan-glow);
-  background: rgba(255, 255, 255, 0.1);
-  height: 5px;
-  border-radius: 3px;
+  background: transparent;
+  height: 44px;
   cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .step-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
@@ -260,6 +273,7 @@ input[type="range"] {
 }
 
 .toggle-btn {
+  min-height: 44px;
   width: 100%;
   padding: 10px;
   border-radius: 8px;
@@ -291,7 +305,7 @@ input[type="range"] {
 .metric-card {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -312,7 +326,7 @@ input[type="range"] {
 
 .metric-val {
   font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--cyan-glow);
 }
@@ -381,7 +395,7 @@ input[type="range"] {
   background: rgba(6, 8, 13, 0.85);
   border: 1px solid var(--border-glow);
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--cyan-glow);
@@ -424,4 +438,57 @@ footer {
 
 .fps-counter {
   color: var(--text-muted);
+}
+
+/* ─── Narrow viewports (phones, tablets, Quest browser) ───
+   Stack the three columns: 3D view first, then controls, then telemetry; the page scrolls. */
+@media (max-width: 900px) {
+  body {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+  /* One-row chrome (Law L1): logo mark, a horizontally scrolling mode strip, actions */
+  header {
+    height: auto;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .logo-text {
+    display: none;
+  }
+  .mode-selector {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .mode-btn {
+    white-space: nowrap;
+  }
+  .action-group {
+    gap: 8px;
+  }
+  .demo-btn {
+    white-space: nowrap;
+    padding: 8px 10px;
+  }
+  .workspace {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+  .viewport-container {
+    order: -1;
+    height: 52vh;
+  }
+  .panel,
+  .panel-right {
+    overflow-y: visible;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+  footer {
+    padding: 0 16px;
+  }
 }
