@@ -60,7 +60,11 @@ proptest! {
         let (pro, retro) = (bh.isco_radius(true), bh.isco_radius(false));
         prop_assert!(pro <= retro + tol);
         prop_assert!(pro > rp);
-        prop_assert!(bh.penrose_max_efficiency() >= 0.0 && bh.penrose_max_efficiency() < 0.2929);
+        // Penrose single-split bound (sqrt2-1)/2; never exceeds the total extractable energy
+        let eta = bh.penrose_max_efficiency();
+        prop_assert!((0.0..0.20711).contains(&eta));
+        prop_assert!(eta <= bh.extractable_energy_fraction() + 1e-6);
+        prop_assert!(bh.extractable_energy_fraction() < 0.29290);
     }
 
     /// Frame-dragging drift is a rotation about the spin axis: radius and height are preserved.

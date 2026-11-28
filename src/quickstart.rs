@@ -657,6 +657,7 @@ pub fn capture_frames_offscreen(app: &mut impl GameApp, opts: &CaptureOptions) -
     app.init();
     let (mut verts, mut idx) = app.build_mesh();
 
+    let mut captured = 0;
     for frame in 0..opts.frames {
         let elapsed = frame as f32 * dt;
         scene_uniform.params[0] = elapsed;
@@ -757,13 +758,14 @@ pub fn capture_frames_offscreen(app: &mut impl GameApp, opts: &CaptureOptions) -
         let img = image::RgbaImage::from_raw(width, height, pixels).ok_or("bad frame buffer size")?;
         img.save(opts.out_dir.join(format!("frame_{frame:05}.png")))
             .map_err(|e| e.to_string())?;
+        captured += 1;
         if quit {
             break;
         }
     }
     println!(
         "Captured {} frame(s) at {}x{} -> {}",
-        opts.frames,
+        captured,
         width,
         height,
         opts.out_dir.display()

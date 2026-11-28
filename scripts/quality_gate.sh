@@ -18,6 +18,7 @@ cargo check --examples
 
 echo "[5/6] Portable core (no native features) + web portal crate"
 cargo clippy --lib --no-default-features -- -D warnings
+cargo check --no-default-features --all-targets
 cargo test -p metatopia_web_portal
 
 echo "[6/6] wasm32-unknown-unknown build check (web/portal)"

@@ -85,54 +85,68 @@ proptest = "1"
 [[example]]
 name = "basic_game"
 path = "examples/basic_game.rs"
+required-features = ["native"]
 
 [[example]]
 name = "basic_graphics"
 path = "examples/basic_graphics.rs"
+required-features = ["native"]
 
 [[example]]
 name = "pest_control_sim"
 path = "examples/pest_control_sim.rs"
+required-features = ["native"]
 
 [[example]]
 name = "simple_demo"
 path = "examples/simple_demo.rs"
+required-features = ["native"]
 
 [[example]]
 name = "vr_netflix_hyperbolic"
 path = "examples/vr_netflix_hyperbolic.rs"
+required-features = ["native"]
 
 [[example]]
 name = "fractal_explorer"
 path = "examples/fractal_explorer.rs"
+required-features = ["native"]
 
 [[example]]
 name = "my_first_game"
 path = "examples/my_first_game.rs"
+required-features = ["native"]
 
 [[example]]
 name = "cyber_arena_fps"
 path = "examples/cyber_arena_fps.rs"
+required-features = ["native"]
 
 [[example]]
 name = "metatopia_editor"
 path = "examples/metatopia_editor.rs"
+required-features = ["native"]
 
 [[example]]
 name = "metatopia_vr_quest"
 path = "examples/metatopia_vr_quest.rs"
+required-features = ["native"]
 [[example]]
 name = "metatopia_sandbox"
 path = "examples/metatopia_sandbox.rs"
+required-features = ["native"]
 
 [[example]]
 name = "gpu_to_silicon_photonics_sim"
 path = "examples/gpu_to_silicon_photonics_sim.rs"
+required-features = ["native"]
 
 [[example]]
 name = "hyperbolic_portal_benchmark"
 path = "examples/hyperbolic_portal_benchmark.rs"
+required-features = ["native"]
 
 [[example]]
 name = "non_euclidean_puzzle_fps"
 path = "examples/non_euclidean_puzzle_fps.rs"
+required-features = ["native"]

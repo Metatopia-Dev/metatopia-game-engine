@@ -16,6 +16,7 @@ rust_quality_gate:
     - cargo test --lib --tests
     - cargo check --examples
     - cargo clippy --lib --no-default-features -- -D warnings
+    - cargo check --no-default-features --all-targets
     - cargo test -p metatopia_web_portal
     - cargo clippy -p metatopia_web_portal --target wasm32-unknown-unknown -- -D warnings
 

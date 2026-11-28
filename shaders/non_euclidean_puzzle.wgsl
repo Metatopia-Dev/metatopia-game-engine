@@ -162,14 +162,20 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let m = max(scene.extra1.w, 1e-4);
         let r = max(length(local.xz), 1e-3);
         let isco = max(scene.extra2.w, 1e-3);
-        // Prograde orbit about +y: velocity direction (z, 0, -x); Keplerian beta = sqrt(M/r), capped
+        // Prograde orbit about +y: velocity direction (z, 0, -x); Keplerian beta = sqrt(M/r) for the
+        // line-of-sight Doppler term, capped
         let beta = min(sqrt(m / r), 0.7);
         let v_dir = normalize(vec3<f32>(local.z, 0.0, -local.x));
         let cos_v = dot(v_dir, V);
-        let gamma = 1.0 / sqrt(1.0 - beta * beta);
-        let delta = 1.0 / (gamma * (1.0 - beta * cos_v));
-        let g_redshift = sqrt(max(1.0 - 2.0 * m / r, 0.05));
-        let g = delta * g_redshift;
+        // Kerr prograde circular equatorial orbit (Bardeen et al. 1972):
+        //   u^t = (r^1.5 + a M^0.5) / (r^0.75 sqrt(r^1.5 - 3 M r^0.5 + 2 a M^0.5))
+        // 1/u^t combines gravitational and transverse (time-dilation) redshift and stays valid inside
+        // r = 2M, where the prograde ISCO sits at high spin. Reduces to sqrt(1 - 3M/r) for a = 0.
+        let a = scene.extra2.x * m;
+        let sr = sqrt(r);
+        let sm = sqrt(m);
+        let ut = (r * sr + a * sm) / (pow(r, 0.75) * sqrt(max(r * sr - 3.0 * m * sr + 2.0 * a * sm, 1e-4)));
+        let g = 1.0 / (ut * (1.0 - beta * cos_v));
         // Novikov-Thorne-like T ~ r^-3/4 falloff from the ISCO, plus orbiting streaks
         let temp = pow(isco / r, 0.75);
         let streak = 0.75 + 0.25 * sin(atan2(-local.z, local.x) * 14.0 + log(r) * 9.0 - t * beta * 6.0);

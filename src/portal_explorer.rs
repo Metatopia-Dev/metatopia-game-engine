@@ -249,7 +249,9 @@ impl PortalExplorer {
             .map(|(new_pos, new_dir, target_chart, portal)| {
                 self.camera_pos = new_pos;
                 self.yaw = new_dir.z.atan2(new_dir.x);
-                self.pitch = new_dir.y.clamp(-1.4, 1.4).asin();
+                // Clamp the angle, not the sine: a vertical exit direction must not yield pitch = +-pi/2
+                // (forward x up would vanish and normalize() would return NaN)
+                self.pitch = new_dir.y.clamp(-1.0, 1.0).asin().clamp(-1.4, 1.4);
                 self.active_chart = target_chart;
                 self.crossings += 1;
                 PortalCrossing {
@@ -341,6 +343,47 @@ mod tests {
         assert_eq!(ex.crossings, 4);
         assert_eq!(ex.uniform.camera_dir[3], 0.0);
         assert_eq!(ex.uniform.resolution[0], 640.0);
+    }
+
+    #[test]
+    fn vertical_portal_exit_keeps_camera_finite() {
+        use cgmath::{Deg, Matrix4};
+        let mut ex = PortalExplorer::new(BenchmarkScene::ImpossibleCorridorLoop);
+        let mut m = Manifold::new();
+        let up = m.add_chart(GeometryType::Euclidean);
+        // Portal whose transform turns -z (walking direction) straight up (+y)
+        m.create_portal_with_bounds(
+            ChartId(0),
+            up,
+            Point3::new(0.0, 1.5, -4.8),
+            Point3::new(0.0, 1.5, 4.5),
+            Matrix4::from_angle_x(Deg(90.0)),
+            Vector3::new(0.0, 0.0, 1.0),
+            3.3,
+            4.7,
+            PortalShape::Rectangular,
+        )
+        .unwrap();
+        ex.manifold = m;
+        let walk = ExplorerInput {
+            forward: true,
+            ..Default::default()
+        };
+        let mut crossed = false;
+        for f in 0..600 {
+            crossed |= ex.step(&walk, 1.0 / 60.0, f as f32 / 60.0, 64, 64).is_some();
+            assert!(
+                ex.camera_pos.x.is_finite() && ex.camera_pos.y.is_finite() && ex.camera_pos.z.is_finite()
+            );
+            if crossed {
+                break;
+            }
+        }
+        assert!(crossed);
+        assert!(ex.pitch.abs() <= 1.4 + 1e-6);
+        // Walk one more frame after the crossing: still finite
+        ex.step(&walk, 1.0 / 60.0, 11.0, 64, 64);
+        assert!(ex.camera_pos.y.is_finite());
     }
 
     #[test]

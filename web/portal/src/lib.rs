@@ -383,7 +383,13 @@ mod web {
             let app = app.clone();
             listen::<KeyboardEvent>(&win, event, move |e| {
                 let mut a = app.borrow_mut();
-                match a.keys.apply(&e.code(), down) {
+                let action = a.keys.apply(&e.code(), down);
+                // Auto-repeat would re-trigger scene resets and curvature steps every ~30 ms
+                if e.repeat() && action != KeyAction::Move {
+                    e.prevent_default();
+                    return;
+                }
+                match action {
                     KeyAction::Ignored => return,
                     KeyAction::Scene(s) => a.explorer.set_scene(s),
                     KeyAction::CurvatureUp => {
@@ -395,6 +401,13 @@ mod web {
                     KeyAction::Move => {}
                 }
                 e.prevent_default();
+            })?;
+        }
+        {
+            // Focus loss swallows keyup events: release all held keys so the camera doesn't drift
+            let app = app.clone();
+            listen::<web_sys::Event>(&win, "blur", move |_| {
+                app.borrow_mut().keys = Keys::default();
             })?;
         }
         {

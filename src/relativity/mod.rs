@@ -235,13 +235,24 @@ pub fn kerr_frame_dragging_omega(m: f32, a_star: f32, r: f32) -> f32 {
     (2.0 * m * a) / denom
 }
 
-/// Maximum Penrose process energy extraction efficiency
-/// $\eta_{\text{max}}(a_*) = 1 - \sqrt{\frac{1 + \sqrt{1 - a_*^2}}{2}}$
+/// Fraction of the hole's mass that is extractable rotational energy, $1 - M_{\text{irr}}/M$:
+/// $1 - \sqrt{\frac{1 + \sqrt{1 - a_*^2}}{2}}$ ($\to 1 - 1/\sqrt{2} \approx 29.3\%$ as $a_* \to 1$),
 /// for dimensionless spin $a_*$ clamped to $[0.0, 0.998]$.
+#[inline]
+pub fn kerr_extractable_energy_fraction(a_star: f32) -> f32 {
+    let a = a_star.clamp(0.0, 0.998);
+    1.0 - (0.5 * (1.0 + (1.0 - a * a).sqrt())).sqrt()
+}
+
+/// Maximum efficiency of a single Penrose split at the horizon,
+/// $\eta_{\text{max}} = \tfrac{1}{2}\left(\sqrt{2M/r_+} - 1\right)$ with $r_+/M = 1 + \sqrt{1 - a_*^2}$:
+/// $0$ for Schwarzschild, $\to (\sqrt{2} - 1)/2 \approx 20.7\%$ as $a_* \to 1$.
+/// (Not to be confused with [`kerr_extractable_energy_fraction`], the total rotational energy.)
 #[inline]
 pub fn penrose_max_efficiency(a_star: f32) -> f32 {
     let a = a_star.clamp(0.0, 0.998);
-    1.0 - (0.5 * (1.0 + (1.0 - a * a).sqrt())).sqrt()
+    let r_plus_over_m = 1.0 + (1.0 - a * a).sqrt();
+    0.5 * ((2.0 / r_plus_over_m).sqrt() - 1.0)
 }
 
 /// Rotating Kerr black hole (geometric units $G = c = 1$, mass parameter $M$, spin axis $+\hat{y}$).
@@ -309,9 +320,14 @@ impl KerrBlackHole {
         kerr_frame_dragging_omega(self.mass, self.spin, r)
     }
 
-    /// Maximum Penrose-process extraction efficiency for this spin
+    /// Maximum single-split Penrose-process efficiency for this spin (<= 20.7%)
     pub fn penrose_max_efficiency(&self) -> f32 {
         penrose_max_efficiency(self.spin)
+    }
+
+    /// Extractable rotational energy as a fraction of the mass, $1 - M_{\text{irr}}/M$ (<= 29.3%)
+    pub fn extractable_energy_fraction(&self) -> f32 {
+        kerr_extractable_energy_fraction(self.spin)
     }
 
     /// Returns `(r, sin_theta)` of `pos` relative to the hole, with $\theta$ measured from $+\hat{y}$.
@@ -659,12 +675,22 @@ mod tests {
         assert!(r_ergo_eq > r_plus);
         assert!(kerr_frame_dragging_omega(m, a_star, r_plus) > 0.0);
 
-        // 3. Near-extremal Thorne limit (a_star clamped to 0.998): eta -> 1 - 1/sqrt(2) ~= 0.2929
+        // 3. Near-extremal Thorne limit (a_star clamped to 0.998):
+        //    extractable rotational energy -> 1 - 1/sqrt(2) ~= 0.2929
+        let frac_thorne = kerr_extractable_energy_fraction(0.998);
+        assert!((frac_thorne - kerr_extractable_energy_fraction(1.5)).abs() < 1e-6);
+        let extremal_frac = 1.0 - std::f32::consts::FRAC_1_SQRT_2; // ~0.29289322
+        assert!(frac_thorne > 0.27 && frac_thorne < extremal_frac);
+        assert!(kerr_extractable_energy_fraction(0.0).abs() < 1e-7);
+
+        // 4. Single-split Penrose efficiency 1/2 (sqrt(2M/r+) - 1): 0 at a*=0, (sqrt2-1)/2 at a*=1
         let eta_thorne = penrose_max_efficiency(0.998);
-        let eta_clamped = penrose_max_efficiency(1.5);
-        assert!((eta_thorne - eta_clamped).abs() < 1e-6);
-        let extremal_bound = 1.0 - std::f32::consts::FRAC_1_SQRT_2; // ~0.29289322
-        assert!(eta_thorne > 0.27 && eta_thorne < extremal_bound);
+        assert!((eta_thorne - penrose_max_efficiency(1.5)).abs() < 1e-6);
+        let extremal_eta = 0.5 * (std::f32::consts::SQRT_2 - 1.0); // ~0.20710678
+        assert!(eta_thorne > 0.18 && eta_thorne < extremal_eta);
+        // a* = 0.95: r+ = 1.3122 M -> eta = 0.5 (sqrt(2/1.3122) - 1) = 0.1173
+        assert!((penrose_max_efficiency(0.95) - 0.1173).abs() < 5e-4);
+        assert!(eta_thorne < frac_thorne);
     }
 
     #[test]

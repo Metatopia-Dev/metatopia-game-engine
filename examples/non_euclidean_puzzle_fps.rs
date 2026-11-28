@@ -266,9 +266,9 @@ impl ChronoPortalGame {
             6 => {
                 // Chamber 6: Kerr Ergosphere & Penrose Process.
                 // The probe sits on the equator at r = 1.75 M, inside the static limit (always 2M on the
-                // equator). At low spin r_+ > 1.75 M, so the probe is behind the horizon. Spinning the
-                // hole up to a* >= sqrt(3)/2 pulls r_+ down to <= 1.5 M, opening the ergoregion around
-                // the probe; there frame dragging forbids static observers and drags it prograde.
+                // equator). At low spin r_+ > 1.75 M and the probe is behind the horizon; r_+ drops below
+                // 1.75 M at a* ~= 0.661, from which point frame dragging drags it prograde. The puzzle
+                // asks for more: an ergoregion at least 0.5 M thick (r_+ <= 1.5 M, a* >= sqrt(3)/2).
                 self.curvature_k = -0.6;
                 if auto_solve {
                     self.kerr.set_spin(0.95);
@@ -288,7 +288,7 @@ impl ChronoPortalGame {
                 if self.kerr.spin >= KERR_SPIN_UNLOCK && in_ergo && self.kerr_probe_dphi > 0.0 {
                     self.chambers_solved[5] = true;
                     self.status_banner = format!(
-                        "CHAMBER 6 SOLVED: ERGOREGION OPEN (a* = {:.3}), PENROSE ETA_MAX = {:.1}%!",
+                        "CHAMBER 6 SOLVED: ERGOREGION OPEN (a* = {:.3}), PENROSE SPLIT ETA_MAX = {:.1}%!",
                         self.kerr.spin,
                         self.kerr.penrose_max_efficiency() * 100.0
                     );
@@ -694,7 +694,7 @@ fn main() {
             game.sentinel_hp
         );
         println!(
-            "  • Chamber 6 (Kerr Ergosphere & Penrose)     : SOLVED (a* = {:.3}, r+ = {:.3} M, ISCO = {:.3} M, eta = {:.1}%)",
+            "  • Chamber 6 (Kerr Ergosphere & Penrose)     : SOLVED (a* = {:.3}, r+ = {:.3} M, ISCO = {:.3} M, Penrose split eta_max = {:.1}%)",
             game.kerr.spin,
             game.kerr.outer_horizon() / game.kerr.mass,
             game.kerr.isco_radius(true) / game.kerr.mass,

@@ -10,6 +10,7 @@ use metatopia_engine::manifold::{
 };
 use metatopia_engine::photonics::{PhotonicsConfig, PhotonicsSimulator};
 use metatopia_engine::portal_explorer::{BenchmarkScene, ExplorerInput, PortalExplorer};
+#[cfg(feature = "native")]
 use metatopia_engine::quickstart::CaptureOptions;
 use metatopia_engine::relativity::{
     KerrBlackHole, MorrisThorneWormhole, SchwarzschildBlackHole, WormholeState,
@@ -124,7 +125,10 @@ fn feat_06_kerr_black_hole() {
     assert!(!bh.in_ergoregion(probe));
     bh.set_spin(0.95);
     assert!(bh.in_ergoregion(probe));
-    assert!((bh.penrose_max_efficiency() - 0.19).abs() < 0.005);
+    // Single-split Penrose bound 1/2 (sqrt(2M/r+) - 1) = 11.7% at a* = 0.95;
+    // total extractable rotational energy 1 - M_irr/M = 19.0%
+    assert!((bh.penrose_max_efficiency() - 0.1173).abs() < 0.001);
+    assert!((bh.extractable_energy_fraction() - 0.190).abs() < 0.001);
 }
 
 /// FEAT-07: Morris-Thorne traversable wormhole between two charts.
@@ -180,14 +184,31 @@ fn feat_09_portal_explorer_loop() {
     assert_eq!(ex.active_chart, ChartId(0));
 }
 
-/// FEAT-10: Every WGSL shader parses and validates (see `tests/shader_validation.rs`).
+/// FEAT-10: Every WGSL shader in `shaders/` parses and validates with naga (wgpu's front-end).
 #[test]
-fn feat_10_shader_validation_suite_present() {
-    let src = include_str!("shader_validation.rs");
-    assert!(src.contains("fn all_wgsl_shaders_parse_and_validate"));
+fn feat_10_all_shaders_validate() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders");
+    let mut validated = 0;
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("wgsl") {
+            continue;
+        }
+        let module = naga::front::wgsl::parse_str(&std::fs::read_to_string(&path).unwrap())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
+        validated += 1;
+    }
+    assert!(validated >= 14, "only {validated} shaders found");
 }
 
 /// FEAT-11: Headless offscreen frame capture for any quickstart game (`--capture`).
+#[cfg(feature = "native")]
 #[test]
 fn feat_11_capture_cli_options() {
     let args = [
