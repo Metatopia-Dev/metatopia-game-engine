@@ -62,9 +62,11 @@ pub use ecs::{
 };
 pub use geometry::ProceduralMesh;
 pub use graphics::{
-    Camera, Color, Mesh, NodeConnection, RenderContext, Renderer, ShaderGraph, ShaderNode, ShaderNodeType,
-    Vertex, camera::FPSCameraController,
+    Camera, Color, NodeConnection, ShaderGraph, ShaderNode, ShaderNodeType, Vertex,
+    camera::FPSCameraController,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use graphics::{Mesh, RenderContext, Renderer};
 pub use input::{GamepadAxis, GamepadButton, InputEvent, InputManager, KeyCode, MouseButton};
 pub use lighting::{DirectionalLight, GpuLight, LightManager, PointLight, SpotLight};
 pub use math::{Mat4, Transform, Vec2, Vec3};
@@ -117,9 +119,11 @@ pub mod prelude {
     };
     pub use crate::geometry::ProceduralMesh;
     pub use crate::graphics::{
-        Camera, Color, Mesh, NodeConnection, RenderContext, Renderer, ShaderGraph, ShaderNode,
-        ShaderNodeType, Vertex, camera::FPSCameraController,
+        Camera, Color, NodeConnection, ShaderGraph, ShaderNode, ShaderNodeType, Vertex,
+        camera::FPSCameraController,
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use crate::graphics::{Mesh, RenderContext, Renderer};
     pub use crate::input::{GamepadAxis, GamepadButton, InputEvent, InputManager, KeyCode, MouseButton};
     pub use crate::lighting::{DirectionalLight, GpuLight, LightManager, PointLight, SpotLight};
     pub use crate::manifold::{

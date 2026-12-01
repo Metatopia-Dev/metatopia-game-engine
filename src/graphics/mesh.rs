@@ -1,6 +1,7 @@
 //! Mesh and vertex data structures
 
 use bytemuck::{Pod, Zeroable};
+#[cfg(not(target_arch = "wasm32"))]
 use wgpu::{Buffer, BufferUsages, Device, util::DeviceExt};
 
 /// Vertex data structure
@@ -23,6 +24,7 @@ impl Vertex {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn desc() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
@@ -58,6 +60,7 @@ impl Vertex {
 }
 
 /// Mesh structure containing vertex and index data
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Mesh {
     pub vertex_buffer: Buffer,
     pub index_buffer: Buffer,
@@ -66,6 +69,7 @@ pub struct Mesh {
     pub indices: Vec<u16>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Mesh {
     /// Create a new mesh from vertices and indices
     pub fn new(device: &Device, vertices: Vec<Vertex>, indices: Vec<u16>) -> Self {

@@ -44,6 +44,7 @@ pub trait GameState {
     fn on_update(&mut self, engine: &mut Engine, dt: f32);
 
     /// Called every frame for rendering
+    #[cfg(not(target_arch = "wasm32"))]
     fn on_render(&mut self, _engine: &mut Engine, _renderer: &mut crate::graphics::Renderer) {}
 
     /// Called when the game state is being cleaned up

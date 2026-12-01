@@ -51,16 +51,6 @@
 <div id="status" role="status" aria-live="polite">Loading WebAssembly…</div>
 <script type="module">
   import init from "./pkg/metatopia_web_portal.js";
-  // wgpu 0.19 always sends `maxInterStageShaderComponents`, a limit current browsers have
-  // removed from WebGPU (requestDevice then rejects). Drop just that key; remove this shim
-  // once the engine moves to a wgpu release that no longer sends it.
-  if (window.GPUAdapter) {
-    const requestDevice = GPUAdapter.prototype.requestDevice;
-    GPUAdapter.prototype.requestDevice = function (desc) {
-      if (desc && desc.requiredLimits) delete desc.requiredLimits.maxInterStageShaderComponents;
-      return requestDevice.call(this, desc);
-    };
-  }
   if (!navigator.gpu) {
     document.getElementById("status").textContent =
       "This demo needs WebGPU (Chrome/Edge 113+, Safari 26+, or Firefox with WebGPU enabled).";

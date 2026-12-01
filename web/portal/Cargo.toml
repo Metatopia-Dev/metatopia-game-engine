@@ -15,7 +15,7 @@ bytemuck = "1.14"
 cgmath = "0.18"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { version = "0.19", default-features = false, features = ["wgsl", "webgpu"] }
+wgpu = { version = "24", default-features = false, features = ["wgsl", "webgpu"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 console_error_panic_hook = "0.1"

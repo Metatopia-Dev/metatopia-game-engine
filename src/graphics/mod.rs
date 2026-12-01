@@ -1,23 +1,32 @@
 //! Graphics rendering module using wgpu
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
 use wgpu::{CommandEncoder, Device, Queue, RenderPass, Surface, SurfaceConfiguration, TextureView};
 #[cfg(feature = "native")]
 use wgpu::{CompositeAlphaMode, PresentMode, TextureUsages};
 
 pub mod camera;
 pub mod mesh;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod shader;
 pub mod shader_graph;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod texture;
 
 pub use camera::Camera;
-pub use mesh::{Mesh, Vertex};
+#[cfg(not(target_arch = "wasm32"))]
+pub use mesh::Mesh;
+pub use mesh::Vertex;
+#[cfg(not(target_arch = "wasm32"))]
 pub use shader::{Shader, ShaderProgram};
 pub use shader_graph::{NodeConnection, ShaderGraph, ShaderNode, ShaderNodeType};
+#[cfg(not(target_arch = "wasm32"))]
 pub use texture::Texture;
 
 /// Render context passed to rendering functions
+#[cfg(not(target_arch = "wasm32"))]
 pub struct RenderContext<'a> {
     pub encoder: &'a mut CommandEncoder,
     pub view: &'a TextureView,
@@ -26,6 +35,7 @@ pub struct RenderContext<'a> {
 }
 
 /// Main renderer struct
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Renderer {
     surface: Surface<'static>,
     device: Arc<Device>,
@@ -36,12 +46,14 @@ pub struct Renderer {
     shader: Shader,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct CurrentFrame {
     output: wgpu::SurfaceTexture,
     view: TextureView,
     encoder: CommandEncoder,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Renderer {
     /// Create a new renderer for the given window (desktop runtime only)
     #[cfg(feature = "native")]

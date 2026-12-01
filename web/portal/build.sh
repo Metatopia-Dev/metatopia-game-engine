@@ -8,7 +8,7 @@ cd "$ROOT"
 
 cargo build -p metatopia_web_portal --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --no-typescript --out-dir web/portal/pkg \
-  target/wasm32-unknown-unknown/release/metatopia_web_portal.wasm
+  "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/metatopia_web_portal.wasm"
 
 if command -v wasm-opt >/dev/null 2>&1; then
   wasm-opt -O3 web/portal/pkg/metatopia_web_portal_bg.wasm -o web/portal/pkg/metatopia_web_portal_bg.wasm

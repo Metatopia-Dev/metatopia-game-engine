@@ -13,6 +13,7 @@ pub struct GameVertex {
 }
 
 impl GameVertex {
+    #[cfg(not(target_arch = "wasm32"))]
     pub const LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
         array_stride: std::mem::size_of::<Self>() as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
