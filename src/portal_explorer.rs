@@ -44,15 +44,17 @@ pub enum BenchmarkScene {
     MultiChartCurvatureBridge = 2,
     RecursiveMirrorTunnel = 3,
     KleinBottleTorusLabyrinth = 4,
+    KerrErgosphereHorizon = 5,
 }
 
 impl BenchmarkScene {
-    pub const ALL: [BenchmarkScene; 5] = [
+    pub const ALL: [BenchmarkScene; 6] = [
         Self::ImpossibleCorridorLoop,
         Self::HyperbolicHoneycomb,
         Self::MultiChartCurvatureBridge,
         Self::RecursiveMirrorTunnel,
         Self::KleinBottleTorusLabyrinth,
+        Self::KerrErgosphereHorizon,
     ];
 
     pub fn name(self) -> &'static str {
@@ -62,11 +64,12 @@ impl BenchmarkScene {
             Self::MultiChartCurvatureBridge => "Multi-Chart Curvature Bridge (E3 -> H3 -> S3)",
             Self::RecursiveMirrorTunnel => "Recursive Portal Mirror Tunnel Stress Test",
             Self::KleinBottleTorusLabyrinth => "Non-Orientable Klein Bottle K3 & T3 Torus Labyrinth",
+            Self::KerrErgosphereHorizon => "Relativistic Kerr Ergosphere, Photon Ring & Frame-Dragging",
         }
     }
 
     pub fn from_index(idx: u32) -> Self {
-        Self::ALL[(idx % 5) as usize]
+        Self::ALL[(idx % 6) as usize]
     }
 }
 

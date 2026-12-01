@@ -92,6 +92,25 @@ fn geodesic_acceleration(pos: vec3<f32>, vel: vec3<f32>, curvature_k: f32) -> ve
     return -(2.0 * v_dot_ds * vel - v2 * d_sigma) * 0.14;
 }
 
+// Relativistic Kerr null-geodesic light bending + Lense-Thirring frame-dragging (Scene 5)
+fn kerr_null_acceleration(pos: vec3<f32>, dir: vec3<f32>, spin_a: f32) -> vec3<f32> {
+    let rel = pos - vec3<f32>(0.0, 1.6, 0.0);
+    let r2 = max(dot(rel, rel), 0.36);
+    let r = sqrt(r2);
+    let m = 0.42;
+    let h_vec = cross(rel, dir);
+    let h2 = dot(h_vec, h_vec);
+    let grav_bend = (-3.0 * m * h2 / (r2 * r2 * r)) * rel;
+    let spin_axis = vec3<f32>(0.0, 1.0, 0.0);
+    let frame_drag = (2.0 * spin_a * m * m / (r2 * r2)) * cross(spin_axis, dir);
+    let total = grav_bend + frame_drag;
+    let mag = length(total);
+    if (mag > 2.2) {
+        return total * (2.2 / mag);
+    }
+    return total;
+}
+
 fn chart_curvature(chart_id: u32, base_k: f32) -> f32 {
     if (chart_id == 1u) {
         return base_k - 0.65;
@@ -288,6 +307,33 @@ fn map_chart_scene(pos: vec3<f32>, chart_id: u32, scene_mode: u32, skip_portal_C
             best.dist = klein_ring;
             best.material_id = 2u;
         }
+    } else if (scene_mode == 5u) {
+        // ── Scene 5: Relativistic Kerr Ergosphere, Photon Ring & Doppler Accretion Disk ──
+        let room_d = -(length(vec3<f32>(p.x, p.y - 1.6, p.z * 0.65)) - 5.4);
+        best.dist = room_d;
+        best.material_id = 0u;
+
+        let bh_rel = p - vec3<f32>(0.0, 1.6, 0.0);
+        let a_star = clamp(0.82 + 0.16 * tanh(u.camera_up.w), 0.05, 0.995);
+        let r_plus = 0.48 * (1.0 + sqrt(max(1.0 - a_star * a_star, 0.01)));
+        let horizon_d = length(bh_rel) - r_plus;
+        if (horizon_d < best.dist) {
+            best.dist = horizon_d;
+            best.material_id = 6u;
+        }
+
+        let disk_p = rotate_z(bh_rel, 0.18);
+        let disk_d = sd_torus(disk_p.xzy, vec2<f32>(1.65, 0.085));
+        if (disk_d < best.dist) {
+            best.dist = disk_d;
+            best.material_id = 7u;
+        }
+
+        let ergo_ring = sd_torus(disk_p.xzy, vec2<f32>(2.45 + 0.08 * kick, 0.035));
+        if (ergo_ring < best.dist) {
+            best.dist = ergo_ring;
+            best.material_id = 2u;
+        }
     } else {
         // ── Architectural Non-Euclidean Corridor & Vaults (Scenes 0 & 3) ──
         let corridor_w = 5.2;
@@ -423,6 +469,15 @@ fn trace_non_euclidean_manifold(
         // Attenuate volumetric bloom on deep portal bounces so innermost levels stay crisp and never blow out to white
         let bounce_atten = exp(-0.22 * f32(res.portal_bounces));
 
+        if (scene_mode == 5u) {
+            let bh_r = length(curr_pos - vec3<f32>(0.0, 1.6, 0.0));
+            let photon_d = abs(bh_r - 1.05);
+            if (photon_d < 0.45) {
+                let p_col = vec3<f32>(1.0, 0.82, 0.42);
+                res.portal_glow += p_col * (0.014 * (1.0 + 0.5 * kick) * march_step / (0.025 + photon_d * photon_d * 28.0));
+            }
+        }
+
         // Volumetric Geodesic Particle Swarm streaming along curved trajectories through portals
         let swarm_d = sd_geodesic_swarm(curr_pos, u.resolution.z, base_k);
         if (swarm_d < 0.45) {
@@ -527,11 +582,14 @@ fn trace_non_euclidean_manifold(
             // True RK2 midpoint geodesic integration on both tangent direction and position
             let k_scale = select(0.45, 0.18, scene_mode == 3u);
             let chart_k = chart_curvature(curr_chart, base_k) * k_scale;
-            let a1 = geodesic_acceleration(curr_pos, curr_dir, chart_k);
+            let spin_a = clamp(0.82 + 0.16 * tanh(base_k), 0.05, 0.995);
+            let kerr1 = select(vec3<f32>(0.0), kerr_null_acceleration(curr_pos, curr_dir, spin_a), scene_mode == 5u);
+            let a1 = geodesic_acceleration(curr_pos, curr_dir, chart_k) + kerr1;
             march_step = min(march_step, 0.48 / max(length(a1), 0.25));
             let mid_dir = normalize(curr_dir + a1 * (march_step * 0.5));
             let mid_pos = curr_pos + curr_dir * (march_step * 0.5);
-            let a2 = geodesic_acceleration(mid_pos, mid_dir, chart_k);
+            let kerr2 = select(vec3<f32>(0.0), kerr_null_acceleration(mid_pos, mid_dir, spin_a), scene_mode == 5u);
+            let a2 = geodesic_acceleration(mid_pos, mid_dir, chart_k) + kerr2;
             curr_pos += mid_dir * march_step;
             curr_dir = normalize(curr_dir + a2 * march_step);
         } else {
@@ -711,6 +769,26 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 metallic = 0.93;
                 roughness = 0.12;
                 emissive = chiral_col * (grid * 1.45 + fresnel * (0.95 + 0.65 * kick)) * bounce_lod;
+            } else if (trace.material_id == 6u) {
+                // Kerr Event Horizon Shadow with ultra-sharp grazing photon-ring rim
+                albedo = vec3<f32>(0.001, 0.001, 0.002);
+                metallic = 0.0;
+                roughness = 1.0;
+                let rim = pow(1.0 - max(dot(n, v), 0.0), 6.0);
+                emissive = vec3<f32>(1.0, 0.86, 0.52) * rim * 3.2;
+            } else if (trace.material_id == 7u) {
+                // Relativistic Doppler-Beamed Accretion Disk
+                let rel_bh = trace.pos - vec3<f32>(0.0, 1.6, 0.0);
+                let xz_len = max(length(rel_bh.xz), 0.001);
+                let v_orb = vec3<f32>(-rel_bh.z / xz_len, 0.0, rel_bh.x / xz_len);
+                let doppler = clamp(1.0 / (1.0 - 0.52 * dot(v_orb, -trace.dir)), 0.45, 2.4);
+                let r_norm = clamp((length(rel_bh) - 1.1) / 1.1, 0.0, 1.0);
+                let spiral = 0.65 + 0.35 * sin(atan2(rel_bh.z, rel_bh.x) * 4.0 + length(rel_bh) * 6.0 - time * 4.5);
+                let hot_col = mix(vec3<f32>(0.45, 0.92, 1.0), vec3<f32>(1.0, 0.32, 0.08), clamp(r_norm * 0.7 + (1.2 - doppler) * 0.5, 0.0, 1.0));
+                albedo = hot_col * 0.15;
+                metallic = 0.4;
+                roughness = 0.35;
+                emissive = hot_col * pow(doppler, 2.6) * spiral * 1.9;
             }
 
             // GGX / Blinn-Phong high-contrast microfacet specular + Schlick Fresnel

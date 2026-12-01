@@ -40,7 +40,7 @@ impl Keys {
             "Space" => &mut self.up,
             "ShiftLeft" | "ShiftRight" => &mut self.down,
             _ if !down => return KeyAction::Ignored,
-            "Digit1" | "Digit2" | "Digit3" | "Digit4" | "Digit5" => {
+            "Digit1" | "Digit2" | "Digit3" | "Digit4" | "Digit5" | "Digit6" => {
                 let n = code.as_bytes()[5] - b'1';
                 return KeyAction::Scene(BenchmarkScene::from_index(n as u32));
             }
@@ -67,6 +67,15 @@ impl Keys {
 
 /// Human label for a chart in a scene (matches `build_benchmark_manifold`).
 pub fn chart_label(scene: BenchmarkScene, chart: ChartId) -> &'static str {
+    if scene == BenchmarkScene::KerrErgosphereHorizon {
+        return match chart.0 {
+            0 => "Kerr Ergosphere",
+            1 => "r₊ Horizon",
+            2 => "Photon Sphere",
+            3 => "Lense–Thirring",
+            _ => "?",
+        };
+    }
     let klein = scene == BenchmarkScene::KleinBottleTorusLabyrinth;
     match (chart.0, klein) {
         (0, _) => "E³ Euclidean",
@@ -490,5 +499,10 @@ mod tests {
         assert_eq!(chart_label(corridor, ChartId(1)), "H³ Hyperbolic");
         assert_eq!(chart_label(klein, ChartId(1)), "K³ Klein Bottle");
         assert_eq!(chart_label(klein, ChartId(0)), "E³ Euclidean");
+        let kerr = BenchmarkScene::KerrErgosphereHorizon;
+        let mut k = Keys::default();
+        assert_eq!(k.apply("Digit6", true), KeyAction::Scene(kerr));
+        assert_eq!(chart_label(kerr, ChartId(0)), "Kerr Ergosphere");
+        assert_eq!(chart_label(kerr, ChartId(3)), "Lense–Thirring");
     }
 }

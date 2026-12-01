@@ -1316,6 +1316,9 @@ fn run_video_recording(output_path: &str) {
             BenchmarkScene::KleinBottleTorusLabyrinth => {
                 app.curvature_k = -0.88 - 0.32 * kick_env + 0.15 * (elapsed * 1.25).cos();
             }
+            BenchmarkScene::KerrErgosphereHorizon => {
+                app.curvature_k = 0.85 + 0.12 * kick_env;
+            }
         }
 
         app.update(dt, elapsed, width, height);
