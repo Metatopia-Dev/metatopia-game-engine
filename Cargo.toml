@@ -152,3 +152,8 @@ required-features = ["native"]
 name = "non_euclidean_puzzle_fps"
 path = "examples/non_euclidean_puzzle_fps.rs"
 required-features = ["native"]
+
+[[example]]
+name = "ai_band_videoclip"
+path = "examples/ai_band_videoclip/main.rs"
+required-features = ["native"]

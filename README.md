@@ -282,6 +282,32 @@ cargo run --release --example my_first_game
 
 **Controls**: WASD Move · Mouse Look · Walk over cubes to collect · ESC Quit
 
+### 15. AI Band Videoclip: "Parallel Lines" (`ai_band_videoclip`)
+A four-piece robot band (vocals + keys, guitar, bass, drums) performs an original 2:22 synthwave-rock song in front of a black hole. One score drives everything, so each stick hit, strum and sung word lands on the same timestamp in the audio and in the picture.
+
+- **Song as data** (`song.rs`): 64 bars at 110 BPM in A minor; chords, drum patterns, bass, arpeggio, guitar parts, a lead solo and 28 lyric lines written as `word:eighths:pitches`
+- **Synthesized from scratch** (`synth.rs`): analog-style drums, filtered saw bass, sidechained pad, Karplus-Strong guitars through a tanh amp, glide-and-vibrato lead, ping-pong delay and reverb
+- **Robot singer** (`vocoder.rs`): a 20-band channel vocoder. Each word is spoken once by the macOS `say` voice; its band envelopes are stretched to the note and shape a saw carrier playing the melody. Without `say` the song renders as an instrumental
+- **Performance** (`stage.rs`): arms and legs posed with `animation::TwoBoneIk`, drum sticks that travel between hits, a 32-shot camera edit, light beams and karaoke lyrics in a built-in 5x7 pixel font
+- **Backdrop** (`shaders/ai_band_stage.wgsl`): stylized black hole with photon ring, lensed and Doppler-beamed accretion disk, lensed stars, and a neon floor grid pulled into a gravity well
+
+```bash
+# Watch and listen (synthesizes the song on first run)
+cargo run --release --example ai_band_videoclip
+
+# Song only, or captions only
+cargo run --release --example ai_band_videoclip -- --write-audio parallel_lines.wav
+cargo run --release --example ai_band_videoclip -- --write-srt parallel_lines.srt
+
+# Offscreen frames from any point in the song
+cargo run --release --example ai_band_videoclip -- --start 35 --capture frames --frames 300 --fps 30
+
+# Full music video: artifacts/ai_band_videoclip.mp4 + a companion under 20 MB
+./scripts/record_ai_band_videoclip.sh
+```
+
+**Flags**: `--voice <name>` picks the `say` voice (default `Samantha`) · `--no-vocals` renders the instrumental · `--only-vocals` writes the dry vocoder stem · `--info` prints the song's size
+
 ## 🏗️ Architecture
 
 ### Source Tree
@@ -324,6 +350,7 @@ src/
 shaders/
 ├── hyperbolic_portal_benchmark.wgsl # 16-bounce Non-Euclidean portal & H3 {4,3,5} honeycomb ray marcher
 ├── non_euclidean_puzzle.wgsl        # Chrono-Portal curvature, Schwarzschild/Kerr disks & ergosphere shader
+├── ai_band_stage.wgsl  # Robot band stage: black hole backdrop, warped neon floor, beams, lyrics
 ├── template_game.wgsl  # Starter shader for quickstart games
 ├── non_euclidean.wgsl  # PBR + portal rooms + orbs + noise
 ├── pest_control.wgsl   # FPS environment + PBR + film grain
@@ -332,6 +359,7 @@ shaders/
 └── basic.wgsl          # Minimal vertex/fragment shader
 
 examples/
+├── ai_band_videoclip/   # Robot band music video: song score, synth, vocoder, IK stage (5 modules)
 ├── hyperbolic_portal_benchmark.rs # Non-Euclidean ray-marched portal benchmark & 128 BPM audiovisual synth
 ├── non_euclidean_puzzle_fps.rs    # CHRONO-PORTAL: 6-Chamber Non-Euclidean Puzzle & Relativistic FPS
 ├── gpu_to_silicon_photonics_sim.rs # 3D GPU-to-silicon photonics optical interconnect simulator
