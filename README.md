@@ -287,7 +287,7 @@ A four-piece robot band (vocals + keys, guitar, bass, drums) performs an origina
 
 - **Song as data** (`song.rs`): 64 bars at 110 BPM in A minor; chords, drum patterns, bass, arpeggio, guitar parts, a lead solo and 28 lyric lines written as `word:eighths:pitches`
 - **Synthesized from scratch** (`synth.rs`): analog-style drums, filtered saw bass, sidechained pad, Karplus-Strong guitars through a tanh amp, glide-and-vibrato lead, ping-pong delay and reverb
-- **Robot singer** (`vocoder.rs`): a 20-band channel vocoder. Each word is spoken once by the macOS `say` voice; its band envelopes are stretched to the note and shape a saw carrier playing the melody. Without `say` the song renders as an instrumental
+- **Robot singer** (`vocoder.rs`): a 28-band channel vocoder. Each word is spoken once by the macOS `say` voice; its band envelopes are stretched to the note and shape a saw carrier playing the melody. Without `say` the song renders as an instrumental
 - **Performance** (`stage.rs`): arms and legs posed with `animation::TwoBoneIk`, drum sticks that travel between hits, a 32-shot camera edit, light beams and karaoke lyrics in a built-in 5x7 pixel font
 - **Backdrop** (`shaders/ai_band_stage.wgsl`): stylized black hole with photon ring, lensed and Doppler-beamed accretion disk, lensed stars, and a neon floor grid pulled into a gravity well
 
@@ -306,7 +306,15 @@ cargo run --release --example ai_band_videoclip -- --start 35 --capture frames -
 ./scripts/record_ai_band_videoclip.sh
 ```
 
-**Flags**: `--voice <name>` picks the `say` voice (default `Samantha`) · `--no-vocals` renders the instrumental · `--only-vocals` writes the dry vocoder stem · `--info` prints the song's size
+**Flags**: `--voice <name>` picks the `say` voice (default `Samantha`) · `--no-vocals` renders the instrumental · `--only-vocals` writes the dry vocoder stem · `--info` prints the song's size · `--stems <dir>` (with `--write-audio`) also writes `vocals.wav` and `band.wav`, which sum to the mix · `--write-score <json>` exports the score
+
+**Listening without ears** (`scripts/listen_ai_band_videoclip.py`, run with `uv`): measures what a listener would notice against the score. It checks kick and snare timing, whether each bar sounds like its written chord, whether the singer hits the written pitches, how many lyric words a speech recognizer recovers (singer alone and in the mix), vocal level against the band, chorus lift, tone, clipping and stereo. It exits non-zero if any check fails. The last report is in [`artifacts/ai_band_videoclip_listening_report.md`](artifacts/ai_band_videoclip_listening_report.md).
+
+```bash
+B=target/release/examples/ai_band_videoclip; D=target/ai_band_videoclip/listen
+$B --write-score $D/score.json && $B --write-audio $D/mix.wav --stems $D
+./scripts/listen_ai_band_videoclip.py $D
+```
 
 ## 🏗️ Architecture
 

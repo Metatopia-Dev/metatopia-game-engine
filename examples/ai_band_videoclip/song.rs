@@ -693,6 +693,42 @@ impl Score {
             .join(" ")
     }
 
+    /// The whole score as JSON, for `scripts/listen_ai_band_videoclip.py`.
+    pub fn json(&self) -> String {
+        use serde_json::json;
+        let bars: Vec<_> = (0..TOTAL_BARS)
+            .map(|b| {
+                let (sec, _, _) = section_at_bar(b);
+                let ch = chord_at_bar(b);
+                json!({ "t": b as f32 * bar_sec(), "section": format!("{sec:?}"),
+                        "root": ch.root, "minor": ch.minor })
+            })
+            .collect();
+        let words: Vec<_> = self
+            .words
+            .iter()
+            .map(|w| json!({ "t": w.t, "dur": w.dur, "text": w.text, "midis": w.midis }))
+            .collect();
+        let lines: Vec<_> = self
+            .lines
+            .iter()
+            .map(|l| json!({ "t0": l.t0, "t1": l.t1, "text": self.line_text(l) }))
+            .collect();
+        let drums: Vec<_> = self
+            .drums
+            .iter()
+            .map(|d| json!({ "t": d.t, "drum": format!("{:?}", d.drum) }))
+            .collect();
+        let lead: Vec<_> = self
+            .lead
+            .iter()
+            .map(|n| json!({ "t": n.t, "dur": n.dur, "midi": n.midi }))
+            .collect();
+        json!({ "bpm": BPM, "bar_sec": bar_sec(), "seconds": song_sec(), "bars": bars,
+                "words": words, "lines": lines, "drums": drums, "lead": lead })
+        .to_string()
+    }
+
     /// SubRip captions, one cue per lyric line.
     pub fn srt(&self) -> String {
         let stamp = |t: f32| {

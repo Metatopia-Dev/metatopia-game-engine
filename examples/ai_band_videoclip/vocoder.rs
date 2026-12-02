@@ -1,4 +1,4 @@
-//! Robot singer: a 20-band channel vocoder.
+//! Robot singer: a 28-band channel vocoder.
 //!
 //! Each lyric word is spoken once by the macOS `say` voice (cached as WAV). The word's band
 //! envelopes are measured, time-stretched to the length of its note, and used to shape a
@@ -11,7 +11,7 @@ use std::f32::consts::TAU;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const BANDS: usize = 20;
+const BANDS: usize = 28;
 /// Envelope hop: 240 samples = 5 ms (200 frames per second).
 const HOP: usize = 240;
 const FRAMES_PER_SEC: f32 = (SR / HOP) as f32;
@@ -53,7 +53,7 @@ impl BandPass {
 }
 
 fn bank() -> [BandPass; BANDS] {
-    std::array::from_fn(|b| BandPass::new(band_hz(b), 6.0))
+    std::array::from_fn(|b| BandPass::new(band_hz(b), 8.5))
 }
 
 /// Mono samples of a PCM16 WAV, resampled to `SR` if needed.
@@ -131,7 +131,7 @@ fn word_envelopes(word: &str, voice: &str, cache: &Path) -> Result<Vec<Frame>, S
     let samples = read_wav(&wav)?;
     let mut filters = bank();
     let mut follow = [0.0f32; BANDS];
-    let smooth = 1.0 - (-TAU * 45.0 / SR as f32).exp();
+    let smooth = 1.0 - (-TAU * 60.0 / SR as f32).exp();
     let mut frames: Vec<Frame> = Vec::with_capacity(samples.len() / HOP + 1);
     for (i, &x) in samples.iter().enumerate() {
         for b in 0..BANDS {

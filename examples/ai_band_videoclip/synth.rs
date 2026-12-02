@@ -65,12 +65,12 @@ fn kick(buf: &mut [f32], t0: f32, rng: &mut Rng) {
     for n in 0..idx(0.42) {
         let Some(out) = buf.get_mut(i0 + n) else { break };
         let t = n as f32 / SRF;
-        phase += (46.0 + 125.0 * (-t * 32.0).exp()) / SRF;
-        *out += (phase * TAU).sin() * (-t * 7.5).exp() + rng.next() * (-t * 420.0).exp() * 0.25;
+        phase += (55.0 + 120.0 * (-t * 32.0).exp()) / SRF;
+        *out += (phase * TAU).sin() * (-t * 13.0).exp() + rng.next() * (-t * 420.0).exp() * 0.25;
     }
 }
 
-/// 80s snare: tuned body, bright noise and a short gated-reverb tail.
+/// 80s snare: body tuned to the key (A3 + E4), bright noise and a short gated-reverb tail.
 fn snare(buf: &mut [f32], t0: f32, rng: &mut Rng) {
     let i0 = idx(t0);
     let mut prev = 0.0;
@@ -80,8 +80,8 @@ fn snare(buf: &mut [f32], t0: f32, rng: &mut Rng) {
         let white = rng.next();
         let bright = white - prev * 0.6;
         prev = white;
-        let body = (TAU * 186.0 * t).sin() * (-t * 22.0).exp() * 0.55
-            + (TAU * 331.0 * t).sin() * (-t * 30.0).exp() * 0.25;
+        let body = (TAU * 220.0 * t).sin() * (-t * 22.0).exp() * 0.55
+            + (TAU * 329.63 * t).sin() * (-t * 30.0).exp() * 0.25;
         let gate = if t < 0.16 {
             0.22
         } else {
@@ -334,6 +334,8 @@ fn reverb(input: &[f32]) -> (Vec<f32>, Vec<f32>) {
 pub struct Stems {
     pub names: Vec<&'static str>,
     pub rms: Vec<f32>,
+    /// The vocal's share of the finished mix (dry vocal + its delay; `mix - vocal` is the band).
+    pub vocal: (Vec<f32>, Vec<f32>),
 }
 
 fn rms(buf: &[f32]) -> f32 {
@@ -427,36 +429,56 @@ pub fn render(score: &Score, vocals: Option<(Vec<f32>, Vec<f32>)>) -> (Vec<f32>,
         .collect();
     let (rev_l, rev_r) = reverb(&send);
 
+    // Arrangement dynamics: the band drops back in verses and the bridge so the choruses lift,
+    // and the sustained instruments make room whenever the singer is on a word.
+    let mut level = vec![1.0f32; n];
+    let mut singing = vec![0.0f32; n];
+    for (i, lv) in level.iter_mut().enumerate() {
+        *lv = match section_at(i as f32 / SRF).0 {
+            Section::Chorus | Section::Solo => 1.0,
+            Section::Pre | Section::Outro => 0.86,
+            Section::Intro | Section::Verse => 0.76,
+            Section::Bridge => 0.68,
+        };
+    }
+    for w in &score.words {
+        for s in singing.iter_mut().skip(idx(w.t)).take(idx(w.dur)) {
+            *s = 1.0;
+        }
+    }
+    lowpass(&mut level, 4.0, 1);
+    lowpass(&mut singing, 12.0, 1);
+
+    const VOX: f32 = 1.75;
     let mut l = vec![0.0f32; n];
     let mut r = vec![0.0f32; n];
+    let mut stem_l = vec![0.0f32; n];
+    let mut stem_r = vec![0.0f32; n];
     for i in 0..n {
         let d = duck[i];
         let pump = 0.35 + 0.65 * d;
+        let room = 1.0 - 0.28 * singing[i];
         let centre = kicks[i] * 0.72 + snares[i] * 0.55 + bass[i] * 0.5 * (0.6 + 0.4 * d) + toms[i] * 0.5;
-        l[i] = centre
+        let band_l = centre
             + hats[i] * 0.22
             + cymbals[i] * 0.3
-            + pad_l[i] * 0.075 * pump
-            + (arp[i] * 0.16 + arp_dl[i] * 0.09) * pump
-            + gtr[i] * 0.17
+            + (pad_l[i] * 0.075 * pump + (arp[i] * 0.16 + arp_dl[i] * 0.09) * pump + gtr[i] * 0.17) * room
             + clean[i] * 0.26
             + lead[i] * 0.19
             + lead_dl[i] * 0.08
-            + vox_l[i] * 0.95
-            + vox_dl[i] * 0.09
             + rev_l[i] * 0.5;
-        r[i] = centre
+        let band_r = centre
             + hats[i] * 0.3
             + cymbals[i] * 0.24
-            + pad_r[i] * 0.075 * pump
-            + (arp[i] * 0.12 + arp_dr[i] * 0.11) * pump
-            + gtr[i] * 0.22
+            + (pad_r[i] * 0.075 * pump + (arp[i] * 0.12 + arp_dr[i] * 0.11) * pump + gtr[i] * 0.22) * room
             + clean[i] * 0.2
             + lead[i] * 0.23
             + lead_dr[i] * 0.08
-            + vox_r[i] * 0.95
-            + vox_dr[i] * 0.09
             + rev_r[i] * 0.5;
+        stem_l[i] = vox_l[i] * VOX + vox_dl[i] * 0.12;
+        stem_r[i] = vox_r[i] * VOX + vox_dr[i] * 0.12;
+        l[i] = band_l * level[i] + stem_l[i];
+        r[i] = band_r * level[i] + stem_r[i];
     }
 
     // Glue: soft-clip, short fades, peak-normalize to -1 dBFS
@@ -464,17 +486,24 @@ pub fn render(score: &Score, vocals: Option<(Vec<f32>, Vec<f32>)>) -> (Vec<f32>,
     let mut peak = 0.0f32;
     for i in 0..n {
         let g = (i as f32 / 480.0).min(1.0) * ((n - i) as f32 / fade as f32).min(1.0);
+        // the stem gets the same per-sample gain the master applies, so stems still sum to the mix
+        let (pre_l, pre_r) = (l[i], r[i]);
         l[i] = (l[i] * 0.6).tanh() * g;
         r[i] = (r[i] * 0.6).tanh() * g;
+        stem_l[i] *= if pre_l.abs() > 1e-9 { l[i] / pre_l } else { 0.6 * g };
+        stem_r[i] *= if pre_r.abs() > 1e-9 { r[i] / pre_r } else { 0.6 * g };
         peak = peak.max(l[i].abs()).max(r[i].abs());
     }
     let norm = 0.89 / peak.max(1e-6);
     for i in 0..n {
         l[i] *= norm;
         r[i] *= norm;
+        stem_l[i] *= norm;
+        stem_r[i] *= norm;
     }
 
     let stems = Stems {
+        vocal: (stem_l, stem_r),
         names: vec![
             "kick", "snare", "hats", "toms", "cymbals", "bass", "pad", "arp", "guitar", "clean", "lead",
             "vocals",
@@ -491,7 +520,7 @@ pub fn render(score: &Score, vocals: Option<(Vec<f32>, Vec<f32>)>) -> (Vec<f32>,
             rms(&gtr) * 0.2,
             rms(&clean) * 0.23,
             rms(&lead) * 0.21,
-            rms(&vox_l) * 0.95,
+            rms(&vox_l) * VOX,
         ],
     };
     (l, r, stems)

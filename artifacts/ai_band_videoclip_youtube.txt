@@ -3,7 +3,7 @@
 How it was made
 • The song is written as data: 64 bars at 110 BPM in A minor, with chords, drum patterns, a guitar solo and 28 lyric lines.
 • Every instrument is synthesized from scratch: drums, bass, pad, arpeggio, plucked-string guitars through a modelled amp, and a lead.
-• The singer is a 20-band channel vocoder: a text-to-speech voice supplies the words, the score supplies every pitch.
+• The singer is a 28-band channel vocoder: a text-to-speech voice supplies the words, the score supplies every pitch.
 • The robots are posed with the engine's inverse-kinematics solver. One score drives the audio and the animation, so each stick hit, strum and sung word lands on the same timestamp.
 • The backdrop is a stylized black hole with a photon ring and a lensed accretion disk, over a neon grid pulled into a gravity well.
 

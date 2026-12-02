@@ -13,6 +13,7 @@
 //! # Write the song, the captions, or offscreen frames
 //! cargo run --release --example ai_band_videoclip -- --write-audio parallel_lines.wav
 //! cargo run --release --example ai_band_videoclip -- --write-srt parallel_lines.srt
+//! cargo run --release --example ai_band_videoclip -- --write-score parallel_lines.json
 //! cargo run --release --example ai_band_videoclip -- --start 35 --capture frames --frames 300 --fps 30
 //!
 //! # Full music video (frames + audio -> mp4)
@@ -96,7 +97,13 @@ impl GameApp for BandClip {
 }
 
 /// Synthesize the song to `path`. Falls back to an instrumental if `say` is unavailable.
-fn write_audio(score: &song::Score, path: &Path, voice: &str, vocals: bool) -> Result<(), String> {
+fn write_audio(
+    score: &song::Score,
+    path: &Path,
+    voice: &str,
+    vocals: bool,
+    stems_dir: Option<&Path>,
+) -> Result<(), String> {
     let vox = if vocals {
         match vocoder::render_vocals(score, voice, &Path::new(CACHE_DIR).join("words")) {
             Ok(v) => Some(v),
@@ -115,6 +122,14 @@ fn write_audio(score: &song::Score, path: &Path, voice: &str, vocals: bool) -> R
     }
     let (l, r, stems) = synth::render(score, vox);
     synth::write_wav(path, &l, &r).map_err(|e| e.to_string())?;
+    if let Some(dir) = stems_dir {
+        // exact additive split of the finished mix: vocals.wav + band.wav == the mix
+        let (vl, vr) = &stems.vocal;
+        let band_l: Vec<f32> = l.iter().zip(vl).map(|(m, v)| m - v).collect();
+        let band_r: Vec<f32> = r.iter().zip(vr).map(|(m, v)| m - v).collect();
+        synth::write_wav(&dir.join("vocals.wav"), vl, vr).map_err(|e| e.to_string())?;
+        synth::write_wav(&dir.join("band.wav"), &band_l, &band_r).map_err(|e| e.to_string())?;
+    }
     println!(
         "Wrote {} ({:.1} s, 48 kHz stereo)",
         path.display(),
@@ -153,13 +168,24 @@ fn main() {
         );
         return;
     }
+    if let Some(path) = value("--write-score") {
+        std::fs::write(&path, score.json()).expect("write score");
+        println!("Wrote {path}");
+        return;
+    }
     if let Some(path) = value("--write-srt") {
         std::fs::write(&path, score.srt()).expect("write captions");
         println!("Wrote {path}");
         return;
     }
     if let Some(path) = value("--write-audio") {
-        if let Err(e) = write_audio(&score, Path::new(&path), &voice, !has("--no-vocals")) {
+        if let Err(e) = write_audio(
+            &score,
+            Path::new(&path),
+            &voice,
+            !has("--no-vocals"),
+            value("--stems").as_deref().map(Path::new),
+        ) {
             eprintln!("Audio render failed: {e}");
             std::process::exit(1);
         }
@@ -173,7 +199,7 @@ fn main() {
         let wav = Path::new(CACHE_DIR).join("parallel_lines.wav");
         if !wav.exists() {
             println!("Synthesizing the song (first run only)...");
-            if let Err(e) = write_audio(&score, &wav, &voice, true) {
+            if let Err(e) = write_audio(&score, &wav, &voice, true, None) {
                 eprintln!("Audio render failed: {e}");
             }
         }
